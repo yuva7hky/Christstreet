@@ -45,21 +45,50 @@ function detectWebGLSupport(): boolean {
   }
 }
 
-function requestMobileFullscreen(): void {
+type ScreenOrientationWithLock = ScreenOrientation & {
+  lock?: (orientation: 'landscape' | 'landscape-primary' | 'any' | 'natural') => Promise<void>;
+};
+
+function isTouchDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+}
+
+async function requestMobileLandscapeFullscreen(): Promise<void> {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
-  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  if (!isTouch || document.fullscreenElement) return;
+  if (!isTouchDevice()) return;
+
+  const doc = document as Document & {
+    webkitFullscreenElement?: Element | null;
+  };
   const el = document.documentElement as HTMLElement & {
     webkitRequestFullscreen?: () => Promise<void> | void;
   };
+
   try {
-    if (el.requestFullscreen) {
-      el.requestFullscreen().catch(() => {});
-    } else if (el.webkitRequestFullscreen) {
-      el.webkitRequestFullscreen();
+    if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
+      if (el.requestFullscreen) {
+        try {
+          await el.requestFullscreen({ navigationUI: 'hide' });
+        } catch {
+          await el.requestFullscreen();
+        }
+      } else if (el.webkitRequestFullscreen) {
+        await el.webkitRequestFullscreen();
+      }
     }
   } catch {
     // Ignore if browser restricts fullscreen
+  }
+
+  // Switch mobile device into true Landscape gaming orientation once fullscreen is active
+  try {
+    const orientation = window.screen?.orientation as ScreenOrientationWithLock | undefined;
+    if (orientation && typeof orientation.lock === 'function') {
+      await orientation.lock('landscape');
+    }
+  } catch {
+    // Fallback overlay handles iOS Safari / browsers without screen.orientation.lock
   }
 }
 
@@ -90,7 +119,31 @@ export function App() {
   const [focusTarget, setFocusTarget] = useState<{ x: number; z: number } | null>(null);
   const [focusLabel, setFocusLabel] = useState<string | null>(null);
   const [webglSupported] = useState(() => detectWebGLSupport());
+  const [isMobilePortrait, setIsMobilePortrait] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return isTouchDevice() && window.innerHeight > window.innerWidth;
+  });
+  const [portraitBypassed, setPortraitBypassed] = useState(false);
   const env = useMemo(() => getAppEnvironment(), []);
+
+  useEffect(() => {
+    const syncOrientation = () => {
+      if (typeof window === 'undefined') return;
+      const portrait = isTouchDevice() && window.innerHeight > window.innerWidth;
+      setIsMobilePortrait(portrait);
+      if (!portrait) {
+        setPortraitBypassed(false);
+      }
+    };
+    window.addEventListener('resize', syncOrientation);
+    window.addEventListener('orientationchange', syncOrientation);
+    document.addEventListener('fullscreenchange', syncOrientation);
+    return () => {
+      window.removeEventListener('resize', syncOrientation);
+      window.removeEventListener('orientationchange', syncOrientation);
+      document.removeEventListener('fullscreenchange', syncOrientation);
+    };
+  }, []);
 
   const avatarAppearance = useMemo(
     () => ({
@@ -261,6 +314,8 @@ export function App() {
 
   const handleLoginExisting = useCallback(
     async (rawUsername: string): Promise<string | null> => {
+      // Trigger fullscreen + landscape lock synchronously within user gesture before async fetch
+      void requestMobileLandscapeFullscreen();
       const res = await loginExistingFollower(rawUsername, houses);
       if (!res.ok || !res.resident) {
         return res.error ?? 'Could not sign in.';
@@ -274,7 +329,6 @@ export function App() {
       setStatusToast(
         `Welcome back, @${res.resident.username}! Spawned outside Plot ${res.resident.plot.plotId}.`
       );
-      requestMobileFullscreen();
       return null;
     },
     [houses]
@@ -282,6 +336,7 @@ export function App() {
 
   const handleRegisterNewFollower = useCallback(
     async (rawUsername: string, inviteCode: string): Promise<string | null> => {
+      void requestMobileLandscapeFullscreen();
       const res = await registerNewFollowerWithCode(rawUsername, inviteCode, houses);
       if (!res.ok || !res.resident) {
         return res.error ?? 'Could not register new follower.';
@@ -302,17 +357,16 @@ export function App() {
           ? `Home created for @${created.username} at Plot ${created.plot.plotId}! Next time, sign in with just your Instagram ID.`
           : `Welcome back, @${created.username}! Loaded your Plot ${created.plot.plotId}.`
       );
-      requestMobileFullscreen();
       return null;
     },
     [houses]
   );
 
   const handleGuestPreview = useCallback(() => {
+    void requestMobileLandscapeFullscreen();
     setIsLoggedIn(true);
     setLoginOpen(false);
     setStatusToast(`Exploring locally as @${activeResident.username}.`);
-    requestMobileFullscreen();
   }, [activeResident.username]);
 
   const handleSelectOutfit = useCallback(
@@ -463,6 +517,36 @@ export function App() {
         onSelectOutfit={handleSelectOutfit}
         onClose={() => setCustomizerOpen(false)}
       />
+
+      {isLoggedIn && isMobilePortrait && !portraitBypassed && !loginOpen && !welcomeOpen && (
+        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#060d1f]/95 p-6 text-center backdrop-blur-md">
+          <div className="w-full max-w-sm rounded-3xl border border-amber-300/30 bg-[#0b162c]/95 p-6 text-white shadow-2xl">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-300/40 bg-gradient-to-br from-red-600/80 to-amber-500/80 text-3xl shadow-lg">
+              📱
+            </div>
+            <h2 className="text-lg font-extrabold tracking-wide text-amber-300">
+              Landscape Gaming Mode
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-slate-200">
+              Rotate your phone sideways or tap below to play CHRIST STREET in full-screen landscape mode!
+            </p>
+            <button
+              type="button"
+              onClick={() => void requestMobileLandscapeFullscreen()}
+              className="mt-5 w-full rounded-xl bg-gradient-to-r from-red-600 to-rose-500 px-4 py-3 text-sm font-bold text-white shadow-lg transition active:scale-95"
+            >
+              Switch to Landscape Fullscreen
+            </button>
+            <button
+              type="button"
+              onClick={() => setPortraitBypassed(true)}
+              className="mt-3 text-xs font-medium text-slate-400 underline underline-offset-2 hover:text-slate-200"
+            >
+              Continue in Portrait anyway
+            </button>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

@@ -9,7 +9,7 @@ All notable changes to CHRIST STREET are documented in this file by development 
 - Persisted character outfits per resident (`localStorage` + Supabase `avatar_settings`): randomized only on a resident's very first visit, and permanently restored after customizing.
 - Added Supabase Realtime multiplayer (`useMultiplayerPresence.ts`, `usePlayerBroadcast.ts`, `useRemotePlayers.ts`, `RemotePlayersLayer.tsx`) and live `Online: X / Total` HUD counter.
 - Registered the logged-in resident's own house in `InteractionRegistry` so approaching home transitions smoothly into 3rd-person view.
-- Added automatic mobile fullscreen request on login/enter (`requestMobileFullscreen`), `100dvh` viewport support, and exact mobile control layout (Joystick left + Wave above, Run right + Dance above, bottom-center context Enter/Exit/Interact button).
+- Upgraded mobile fullscreen (`requestMobileLandscapeFullscreen`) in `src/App.tsx` to lock `screen.orientation.lock('landscape')` when supported and show a `Landscape Gaming Mode` rotate/switch prompt on portrait mobile screens.
 - Added top-left GTA-style circular radar Minimap (`src/features/discovery/Minimap.tsx`) next to `PlayerProfileCard`, showing a rotating player directional arrow, roads, nearby houses, remote online players, own home marker, and proximity-scaled / edge-clamped GTA landmark symbols (`PLAZA`, `SANTA`, `SLEIGH`, `CAFE`, `GIFTS`, `RINK`).
 
 ### Fixed
