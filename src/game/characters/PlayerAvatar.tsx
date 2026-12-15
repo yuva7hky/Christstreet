@@ -1,0 +1,61 @@
+import { useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import type {
+  AvatarAnimationState,
+  AvatarAppearance,
+  PlayerRuntimeState,
+} from '../../types/game';
+import { AvatarModel } from './AvatarModel';
+import { PlayerNameTag } from './PlayerNameTag';
+
+interface PlayerAvatarProps {
+  username: string;
+  appearance: AvatarAppearance;
+  stateRef: React.MutableRefObject<PlayerRuntimeState>;
+  riderOffsetYRef?: React.MutableRefObject<number>;
+  isLocal?: boolean;
+  onStep?: (dt: number) => void;
+}
+
+/**
+ * Controllable 3D GLB player avatar. Reads/writes mutable stateRef inside useFrame
+ * so movement and skeletal animation run smoothly without React re-renders.
+ */
+export function PlayerAvatar({
+  username,
+  appearance,
+  stateRef,
+  riderOffsetYRef,
+  isLocal = true,
+  onStep,
+}: PlayerAvatarProps) {
+  const rootRef = useRef<THREE.Group>(null);
+  const animRef = useRef<AvatarAnimationState>('idle');
+
+  useFrame((_, delta) => {
+    if (onStep) {
+      onStep(delta);
+    }
+
+    const s = stateRef.current;
+    animRef.current = s.anim;
+    const riderOffset = riderOffsetYRef?.current ?? 0;
+
+    const root = rootRef.current;
+    if (root) {
+      root.position.set(s.x, s.y + riderOffset, s.z);
+      root.rotation.y = s.rotY;
+    }
+  });
+
+  return (
+    <group
+      ref={rootRef}
+      position={[stateRef.current.x, stateRef.current.y, stateRef.current.z]}
+    >
+      <AvatarModel appearance={appearance} animRef={animRef} />
+      <PlayerNameTag username={username} isLocal={isLocal} />
+    </group>
+  );
+}

@@ -1,0 +1,276 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { useGLBAsset } from '../../lib/assetLoader';
+import { getGroundSurfaceAt } from '../physics/ground';
+
+interface WaypointNode {
+  x: number;
+  z: number;
+  neighbors: number[];
+}
+
+/**
+ * Sidewalk platform (±4.1) & intersection waypoint graph spanning ALL 4 residential
+ * neighbourhoods so NPCs walk right outside follower houses on the street sidewalks.
+ */
+const ROAD_WAYPOINTS: ReadonlyArray<WaypointNode> = [
+  // 0..3: Central Plaza Outer Ring
+  { x: 0, z: -15.5, neighbors: [1, 3, 4, 5] },
+  { x: 15.5, z: 0, neighbors: [0, 2, 16, 17] },
+  { x: 0, z: 15.5, neighbors: [1, 3, 24, 25] },
+  { x: -15.5, z: 0, neighbors: [0, 2, 10, 11] },
+
+  // 4..9: Christmas Village Ave (North) Sidewalk Platforms (x = ±4.1) & Cross-Streets
+  { x: -4.1, z: -26, neighbors: [0, 6, 5] },
+  { x: 4.1, z: -26, neighbors: [0, 7, 4] },
+  { x: -4.1, z: -51, neighbors: [4, 8, 28, 7] },
+  { x: 4.1, z: -51, neighbors: [5, 9, 29, 6] },
+  { x: -4.1, z: -83, neighbors: [6, 30, 9] },
+  { x: 4.1, z: -83, neighbors: [7, 31, 8] },
+
+  // 10..15: Elf & Mushroom Hollow (West) Sidewalk Platforms (z = ±4.1)
+  { x: -28, z: -4.1, neighbors: [3, 12, 11] },
+  { x: -28, z: 4.1, neighbors: [3, 13, 10] },
+  { x: -72, z: -4.1, neighbors: [10, 14, 32, 13] },
+  { x: -72, z: 4.1, neighbors: [11, 15, 33, 12] },
+  { x: -136, z: -4.1, neighbors: [12, 34, 15] },
+  { x: -136, z: 4.1, neighbors: [13, 35, 14] },
+
+  // 16..23: Gingerbread & Rowhouse Lane (East) Sidewalk Platforms (z = ±4.1)
+  { x: 28, z: -4.1, neighbors: [1, 18, 17] },
+  { x: 28, z: 4.1, neighbors: [1, 19, 16] },
+  { x: 83, z: -4.1, neighbors: [16, 20, 36, 19] },
+  { x: 83, z: 4.1, neighbors: [17, 21, 37, 18] },
+  { x: 126, z: -4.1, neighbors: [18, 22, 38, 21] },
+  { x: 126, z: 4.1, neighbors: [19, 23, 39, 20] },
+  { x: 169, z: -4.1, neighbors: [20, 23] },
+  { x: 169, z: 4.1, neighbors: [21, 22] },
+
+  // 24..27: South Ave + Frost Crescent Sidewalks (x = ±4.1)
+  { x: -4.1, z: 37, neighbors: [2, 26, 25] },
+  { x: 4.1, z: 37, neighbors: [2, 27, 24] },
+  { x: -4.1, z: 112, neighbors: [24, 40, 27] },
+  { x: 4.1, z: 112, neighbors: [25, 41, 26] },
+
+  // 28..31: North Cross-Street Sidewalks (z = -51 & -83)
+  { x: -46, z: -46.9, neighbors: [6] },
+  { x: 46, z: -55.1, neighbors: [7] },
+  { x: -46, z: -78.9, neighbors: [8] },
+  { x: 46, z: -87.1, neighbors: [9] },
+
+  // 32..35: West Cross-Street & Side-Street Sidewalks
+  { x: -76.1, z: 32, neighbors: [12, 34] },
+  { x: -67.9, z: 32, neighbors: [13, 35] },
+  { x: -136, z: 27.9, neighbors: [14, 32] },
+  { x: -136, z: 36.1, neighbors: [15, 33] },
+
+  // 36..39: East Cross-Street & Side-Street Sidewalks
+  { x: 78.9, z: 32, neighbors: [18, 38] },
+  { x: 87.1, z: 32, neighbors: [19, 39] },
+  { x: 126, z: 27.9, neighbors: [20, 36] },
+  { x: 126, z: 36.1, neighbors: [21, 37] },
+
+  // 40..43: Frost Crescent Cross-Street Sidewalks (z = 133 & 165)
+  { x: -4.1, z: 133, neighbors: [26, 42] },
+  { x: 4.1, z: 133, neighbors: [27, 43] },
+  { x: -44, z: 137.1, neighbors: [40] },
+  { x: 44, z: 128.9, neighbors: [41] },
+];
+
+interface NpcDefinition {
+  id: string;
+  url: string;
+  height: number;
+  rigged: boolean;
+  startNode: number;
+  speed: number;
+}
+
+const VILLAGE_NPCS: ReadonlyArray<NpcDefinition> = [
+  // Central Plaza & South Public District
+  { id: 'blacksmith-1', url: '/assets/models/npcs/cozy-villager-blacksmith.glb', height: 1.65, rigged: false, startNode: 0, speed: 1.8 },
+  { id: 'grandma-1', url: '/assets/models/npcs/cozy-villager-grandma.glb', height: 1.55, rigged: false, startNode: 2, speed: 1.35 },
+  { id: 'painter-1', url: '/assets/models/npcs/cozy-villager-painter.glb', height: 1.65, rigged: false, startNode: 24, speed: 1.7 },
+  { id: 'doctor-2', url: '/assets/models/npcs/cozy-villager-doctor.glb', height: 1.62, rigged: false, startNode: 25, speed: 1.6 },
+  { id: 'elf-1', url: '/assets/models/npcs/elf-toymaker-rigged.glb', height: 1.45, rigged: true, startNode: 3, speed: 1.95 },
+  { id: 'elf-2', url: '/assets/models/npcs/elf-toymaker-rigged.glb', height: 1.45, rigged: true, startNode: 1, speed: 1.85 },
+
+  // Christmas Village Ave (North Houses Sidewalks)
+  { id: 'doctor-1', url: '/assets/models/npcs/cozy-villager-doctor.glb', height: 1.62, rigged: false, startNode: 4, speed: 1.65 },
+  { id: 'grandpa-1', url: '/assets/models/npcs/cozy-villager-grandpa.glb', height: 1.6, rigged: false, startNode: 5, speed: 1.35 },
+  { id: 'farmer-1', url: '/assets/models/npcs/cozy-villager-farmer.glb', height: 1.65, rigged: false, startNode: 6, speed: 1.75 },
+  { id: 'painter-2', url: '/assets/models/npcs/cozy-villager-painter.glb', height: 1.65, rigged: false, startNode: 28, speed: 1.65 },
+  { id: 'officer-n', url: '/assets/models/npcs/cozy-villager-police-officer.glb', height: 1.68, rigged: false, startNode: 8, speed: 1.85 },
+  { id: 'vendor-n', url: '/assets/models/npcs/cozy-villager-market-vendor.glb', height: 1.62, rigged: false, startNode: 31, speed: 1.75 },
+
+  // Elf & Mushroom Hollow (West Houses Sidewalks)
+  { id: 'fisherman-1', url: '/assets/models/npcs/cozy-villager-fisherman.glb', height: 1.65, rigged: false, startNode: 10, speed: 1.6 },
+  { id: 'farmer-2', url: '/assets/models/npcs/cozy-villager-farmer.glb', height: 1.65, rigged: false, startNode: 12, speed: 1.7 },
+  { id: 'grandma-2', url: '/assets/models/npcs/cozy-villager-grandma.glb', height: 1.55, rigged: false, startNode: 33, speed: 1.4 },
+  { id: 'blacksmith-w', url: '/assets/models/npcs/cozy-villager-blacksmith.glb', height: 1.65, rigged: false, startNode: 14, speed: 1.75 },
+  { id: 'doctor-w', url: '/assets/models/npcs/cozy-villager-doctor.glb', height: 1.62, rigged: false, startNode: 35, speed: 1.6 },
+  { id: 'troll-1', url: '/assets/models/npcs/troll-rigged.glb', height: 2.25, rigged: true, startNode: 13, speed: 1.6 },
+
+  // Gingerbread & Rowhouse Lane (East Houses Sidewalks)
+  { id: 'vendor-1', url: '/assets/models/npcs/cozy-villager-market-vendor.glb', height: 1.62, rigged: false, startNode: 16, speed: 1.85 },
+  { id: 'officer-2', url: '/assets/models/npcs/cozy-villager-police-officer.glb', height: 1.68, rigged: false, startNode: 17, speed: 1.85 },
+  { id: 'vendor-2', url: '/assets/models/npcs/cozy-villager-market-vendor.glb', height: 1.62, rigged: false, startNode: 18, speed: 1.75 },
+  { id: 'grandpa-e', url: '/assets/models/npcs/cozy-villager-grandpa.glb', height: 1.6, rigged: false, startNode: 20, speed: 1.4 },
+  { id: 'painter-e', url: '/assets/models/npcs/cozy-villager-painter.glb', height: 1.65, rigged: false, startNode: 36, speed: 1.7 },
+  { id: 'farmer-e', url: '/assets/models/npcs/cozy-villager-farmer.glb', height: 1.65, rigged: false, startNode: 22, speed: 1.7 },
+
+  // Frost & Igloo Crescent (South Houses Sidewalks)
+  { id: 'officer-1', url: '/assets/models/npcs/cozy-villager-police-officer.glb', height: 1.68, rigged: false, startNode: 26, speed: 1.9 },
+  { id: 'blacksmith-2', url: '/assets/models/npcs/cozy-villager-blacksmith.glb', height: 1.65, rigged: false, startNode: 27, speed: 1.75 },
+  { id: 'fisherman-2', url: '/assets/models/npcs/cozy-villager-fisherman.glb', height: 1.65, rigged: false, startNode: 40, speed: 1.6 },
+  { id: 'grandma-s', url: '/assets/models/npcs/cozy-villager-grandma.glb', height: 1.55, rigged: false, startNode: 41, speed: 1.4 },
+  { id: 'vendor-s', url: '/assets/models/npcs/cozy-villager-market-vendor.glb', height: 1.62, rigged: false, startNode: 42, speed: 1.75 },
+  { id: 'doctor-s', url: '/assets/models/npcs/cozy-villager-doctor.glb', height: 1.62, rigged: false, startNode: 43, speed: 1.65 },
+];
+
+function lerpAngle(current: number, target: number, factor: number): number {
+  let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * Math.min(1, factor);
+}
+
+function RoamingNpcAgent({
+  npc,
+  index,
+}: {
+  npc: NpcDefinition;
+  index: number;
+}) {
+  const { scene, animations } = useGLBAsset(npc.url, npc.height);
+  const rootRef = useRef<THREE.Group>(null);
+  const animGroupRef = useRef<THREE.Group>(null);
+  const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const walkActionRef = useRef<THREE.AnimationAction | null>(null);
+
+  const initialNode = ROAD_WAYPOINTS[npc.startNode];
+  const agentRef = useRef({
+    x: initialNode.x,
+    y: getGroundSurfaceAt(initialNode.x, initialNode.z).groundY,
+    z: initialNode.z,
+    rotY: 0,
+    prevNode: npc.startNode,
+    targetNode: initialNode.neighbors[0],
+    idleTimer: (index % 4) * 0.85,
+  });
+
+  useEffect(() => {
+    if (!scene || !npc.rigged) return;
+    const mixer = new THREE.AnimationMixer(scene);
+    const walkClip =
+      animations.find((c) => c.name.toLowerCase() === 'walk') ?? animations[0];
+    if (walkClip) {
+      const action = mixer.clipAction(walkClip);
+      action.play();
+      walkActionRef.current = action;
+    }
+    mixerRef.current = mixer;
+
+    return () => {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(scene);
+      mixerRef.current = null;
+      walkActionRef.current = null;
+    };
+  }, [scene, animations, npc.rigged]);
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const agent = agentRef.current;
+    const root = rootRef.current;
+    const animG = animGroupRef.current;
+
+    let isWalking = false;
+
+    if (agent.idleTimer > 0) {
+      agent.idleTimer -= dt;
+    } else {
+      isWalking = true;
+      const targetWp = ROAD_WAYPOINTS[agent.targetNode];
+      const dx = targetWp.x - agent.x;
+      const dz = targetWp.z - agent.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (dist < 0.45) {
+        agent.idleTimer = 1.6 + ((index * 1.37 + state.clock.elapsedTime) % 3.2);
+        const candidates = targetWp.neighbors.filter((n) => n !== agent.prevNode);
+        const pool = candidates.length > 0 ? candidates : targetWp.neighbors;
+        const pickIdx = Math.floor(
+          (state.clock.elapsedTime * 7 + index * 3) % pool.length
+        );
+        agent.prevNode = agent.targetNode;
+        agent.targetNode = pool[pickIdx];
+      } else {
+        const step = Math.min(dist, npc.speed * dt);
+        agent.x += (dx / dist) * step;
+        agent.z += (dz / dist) * step;
+        const targetYaw = Math.atan2(dx, dz);
+        agent.rotY = lerpAngle(agent.rotY, targetYaw, dt * 6);
+      }
+    }
+
+    const groundY = getGroundSurfaceAt(agent.x, agent.z).groundY;
+    agent.y += (groundY - agent.y) * Math.min(1, dt * 16);
+
+    if (root) {
+      root.position.set(agent.x, agent.y, agent.z);
+      root.rotation.y = agent.rotY;
+    }
+
+    if (npc.rigged && mixerRef.current) {
+      if (walkActionRef.current) {
+        walkActionRef.current.paused = !isWalking;
+      }
+      if (isWalking) {
+        mixerRef.current.update(dt * (npc.speed / 1.7));
+      } else if (animG) {
+        animG.scale.y = 1 + Math.sin(state.clock.elapsedTime * 2.2 + index) * 0.015;
+      }
+    } else if (animG) {
+      const t = state.clock.elapsedTime + index * 1.7;
+      if (isWalking) {
+        animG.position.y = Math.abs(Math.sin(t * 7.5)) * 0.08;
+        animG.rotation.z = Math.sin(t * 7.5) * 0.04;
+      } else {
+        animG.position.y = 0;
+        animG.rotation.z = 0;
+        animG.scale.y = 1 + Math.sin(t * 2.0) * 0.015;
+      }
+    }
+  });
+
+  const initialPos = useMemo(
+    () => [agentRef.current.x, agentRef.current.y, agentRef.current.z] as [number, number, number],
+    []
+  );
+
+  return (
+    <group ref={rootRef} position={initialPos}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+        <circleGeometry args={[0.4, 12]} />
+        <meshBasicMaterial color="#0b162c" transparent opacity={0.25} depthWrite={false} />
+      </mesh>
+      <group ref={animGroupRef}>
+        {scene && <primitive object={scene} />}
+      </group>
+    </group>
+  );
+}
+
+/**
+ * 30 GTA-style roaming NPCs walking along house street sidewalk platforms, cross-streets, and Plaza.
+ */
+export function RoamingNPCs() {
+  return (
+    <group>
+      {VILLAGE_NPCS.map((npc, idx) => (
+        <RoamingNpcAgent key={npc.id} npc={npc} index={idx} />
+      ))}
+    </group>
+  );
+}

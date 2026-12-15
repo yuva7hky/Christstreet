@@ -1,0 +1,97 @@
+import type { AvatarAppearance, GraphicsQuality } from '../types/game';
+
+export interface QualityPreset {
+  dpr: number | [number, number];
+  shadows: boolean;
+  antialias: boolean;
+  snowCount: number;
+  nameboardRadius: number;
+}
+
+export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
+  low: {
+    dpr: 1,
+    shadows: false,
+    antialias: false,
+    snowCount: 240,
+    nameboardRadius: 18,
+  },
+  medium: {
+    dpr: [1, 1.5],
+    shadows: true,
+    antialias: true,
+    snowCount: 550,
+    nameboardRadius: 26,
+  },
+  high: {
+    dpr: [1, 2],
+    shadows: true,
+    antialias: true,
+    snowCount: 1000,
+    nameboardRadius: 34,
+  },
+};
+
+export const WORLD_CONFIG = {
+  plazaRadius: 20,
+  worldBounds: {
+    minX: -340,
+    maxX: 315,
+    minZ: -185,
+    maxZ: 270,
+  },
+  plotSize: 11,
+  compoundHalfSize: 4.6,
+  houseHalfWidth: 3.4,
+  houseHalfDepth: 3.2,
+  playerRadius: 0.48,
+  walkSpeed: 7.8,
+  runSpeed: 12.2,
+  acceleration: 28,
+  deceleration: 22,
+  jumpVelocity: 7.4,
+  gravity: 21,
+} as const;
+
+export const CAMERA_CONFIG = {
+  offsetX: 14,
+  offsetY: 16,
+  offsetZ: 14,
+  minZoom: 0.65,
+  maxZoom: 1.75,
+  defaultZoom: 1.0,
+  followSmoothing: 7.5,
+  fov: 42,
+  thirdPerson: {
+    defaultDistance: 5.5,
+    defaultHeight: 2.8,
+    minDistance: 2.2,
+    shoulderOffset: 0.9,
+    lookHeightOffset: 1.35,
+    defaultTransitionDuration: 0.55,
+  },
+} as const;
+
+export const INTERACTION_CONFIG = {
+  /** Extra distance beyond interactionRadius required to exit third-person mode */
+  hysteresisMargin: 1.5,
+  /** Minimum seconds between automatic camera mode switches */
+  switchCooldownSeconds: 0.65,
+} as const;
+
+export const DEFAULT_AVATAR_APPEARANCE: AvatarAppearance = {
+  outfitId: 'cozy-explorer',
+  bodyColor: '#c62828',
+  hatStyle: 'santa',
+  scarfColor: '#ffd54f',
+  skinTone: '#f7d5ba',
+};
+
+export function detectDefaultQuality(): GraphicsQuality {
+  if (typeof window === 'undefined') return 'medium';
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  const cores = navigator.hardwareConcurrency ?? 4;
+  if (isTouch && cores <= 4) return 'low';
+  if (isTouch) return 'medium';
+  return 'medium';
+}

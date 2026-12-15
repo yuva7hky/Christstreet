@@ -1,0 +1,91 @@
+# CHANGELOG
+
+All notable changes to CHRIST STREET are documented in this file by development phase.
+
+## [Phase 3–5 - Hosting Ready: Supabase Schema, 2-Tab Insta Login, Multiplayer & Mobile UX] - 2026-12-15
+### Added
+- Created `supabase/schema.sql` (`profiles`, `houses`, `avatar_settings`, private `app_invite_config`, `wish_wall`, `gifts`, `game_scores`, RLS policies, and `register_new_follower` / `save_resident_outfit` RPCs) and `src/lib/supabaseClient.ts`.
+- Built 2-tab Instagram authentication (`src/features/authentication/UsernameEntry.tsx` & `src/lib/residentService.ts`): Existing Follower login by Instagram ID, and New Follower registration using Instagram ID + DM invite code (default `CHRIST2026`) that automatically allocates a permanent unused plot.
+- Persisted character outfits per resident (`localStorage` + Supabase `avatar_settings`): randomized only on a resident's very first visit, and permanently restored after customizing.
+- Added Supabase Realtime multiplayer (`useMultiplayerPresence.ts`, `usePlayerBroadcast.ts`, `useRemotePlayers.ts`, `RemotePlayersLayer.tsx`) and live `Online: X / Total` HUD counter.
+- Registered the logged-in resident's own house in `InteractionRegistry` so approaching home transitions smoothly into 3rd-person view.
+- Added automatic mobile fullscreen request on login/enter (`requestMobileFullscreen`), `100dvh` viewport support, and exact mobile control layout (Joystick left + Wave above, Run right + Dance above, bottom-center context Enter/Exit/Interact button).
+- Added top-left GTA-style circular radar Minimap (`src/features/discovery/Minimap.tsx`) next to `PlayerProfileCard`, showing a rotating player directional arrow, roads, nearby houses, remote online players, own home marker, and proximity-scaled / edge-clamped GTA landmark symbols (`PLAZA`, `SANTA`, `SLEIGH`, `CAFE`, `GIFTS`, `RINK`).
+
+### Fixed
+- Fixed `Modal.tsx` touch/click blocking inside `GameHUD` (`pointer-events-auto` + backdrop/Escape closing) so Village Menu and all modals can be interacted with and closed reliably.
+- Smoothed bike turning rate (`1.45` rad/s mobile, `4.2` lerp PC) with corner speed moderation (`0.72`–`0.74`) and increased UI message contrast.
+
+## [Phase 2 - Wilderness Density, Walking Mammoths, 3rd-Person Bike Chase & Sidewalk NPCs] - 2026-12-15
+### Added
+- Automatically transitions to **Mode 2 Third-Person Chase Camera** when riding any street bike (`CameraController.ts`, `DynamicCameraController.tsx`, `GameHUD.tsx`).
+- Added dedicated mobile bike steering controls (`MobileBikeControls.tsx` with Left / Right and Forward / Backward touch buttons) while preserving normal desktop `WASD`/Arrow controls.
+- Expanded `NatureWilderness.tsx` to scatter ~448 instanced nature models (`snowy-pine-tree`, `apple-tree`, `baobab-tree`, `christmas-tree`, `tree-stump`) across all empty open snow spaces plus 12 roaming wild `reindeer` and 8 walking `mammoth` models across 8 outer meadows (strictly off roads & houses).
+- Expanded `RoamingNPCs.tsx` to 30 NPCs patrolling house-street sidewalk platforms across all 4 residential neighbourhoods and expanded `SIDEWALK_BIKE_SPOTS` (`src/data/bikes.ts`) to 32 random sidewalk spots across all streets.
+
+## [Phase 2 - World Polish, Ice Rink, Nature Wilderness & Street Bikes] - 2026-12-15
+### Added
+- Replaced Central Plaza tree with real 3D `nature/christmas-tree.glb` (`ChristmasTree.tsx`).
+- Replaced Mini-game Arena with real 3D `ice-skating-rink.glb` (`IceSkatingRink.tsx`) with smooth ice-skating glide physics (`ground.ts`, `movement.ts`).
+- Added `NatureWilderness.tsx` populating outer snow meadows (strictly off roads & houses) with instanced `snowy-pine-tree`, `apple-tree`, `baobab-tree`, `tree-stump`, and meadow-confined roaming `reindeer` & `mammoth`.
+- Added street sidewalk vehicles (`src/data/bikes.ts`, `useBikeSystem.ts`, `StreetBikes.tsx`) with random spawning of all 6 `Assets/Bikes/*.glb` models, `E`/tap ride & dismount, automatic origin respawn after riding away, and automatic vanish after abandoning a parked vehicle.
+
+### Changed & Fixed
+- Updated `WorldBounds.tsx` outer perimeter walls to brown timber with white snow caps matching compound walls.
+- Moved `village-well.glb` placements strictly off roads onto open snow corners.
+- Unified Santa's Workshop, Reindeer Stable, Sleigh, 4 harnessed Reindeer with reins, and both idle Santas inside one low-walled (`1.1m`) compound off all roads.
+- Added `getGroundSurfaceAt(x, z)` surface elevation tracking (`0.21` asphalt, `0.35` sidewalk platform, `0.22` ice rink, `0.02` snow) so player and 20 sidewalk/road-roaming NPCs never sink into roads or curbs.
+
+### Fixed
+- Fixed `RoadNetwork.tsx` orientation (`rotY = 0` for East–West, `rotY = Math.PI / 2` for North–South matching `road-segment-straight.glb`'s native X-axis alignment), filled road spans seamlessly, and raised intersection slabs to sit flush with the road surface.
+- Fixed `HousesInstanced.tsx` GPU `InstancedMesh` buffer remounting (`key` by `count`) and `frustumCulled={false}` so all 419 snow-capped compound walls, red gate pillars, and nameboard posts render reliably.
+- Fitted `row-houses.glb` across 3 adjacent plots (`exactFootprintX: 29.0`, `exactFootprintZ: 6.2`).
+
+## [Phase 2 - Open World 419 Houses, 13 GLB Styles, Road Network & GTA NPCs] - 2026-12-15
+### Added
+- Cataloged all 13 unique 3D house GLB styles (`src/data/houseCatalog.ts`, including 3-home `row-houses.glb` triplets, `igloo.glb`, `gingerbread-house-v1-lod0.glb`, and all `Assets/Houses/*.glb`).
+- Expanded `src/lib/plotGenerator.ts` into 4 themed open-world streets (`christmas_village_street`, `gingerbread_lane`, `elf_mushroom_street`, `frost_crescent`) with zero overlap across 450+ plots.
+- Updated `scripts/parseFollowers.ts` with seeded random initial house mapping across all 419 followers (locked permanently once generated) and added dev-only `/__local-residents.json` middleware in `vite.config.ts` so private follower data stays out of Git and production bundles.
+- Upgraded `HousesInstanced.tsx` with GPU-instanced compound walls, gates, yard snow pads, nameboard posts, far house proxies, nearby real 3D GLB house rendering, and proximity `@username` nameboards.
+- Built `RoadNetwork.tsx` (instanced `road-segment-straight.glb` + cobblestone intersections) and `StreetLamps.tsx` (instanced `candy-cane-lamp-post.glb` & `christmas-lamp-post.glb`).
+- Built high-walled Santa's Workshop compound (`ChristmasPlaza.tsx` + `Decorations.tsx`) with `santa-claus-workshop-rigged`, `present-sorting-chute`, `toy-conveyor-belt`, and gift stacks, plus Reindeer Stable (`reindeer-stable`, `reindeer-feed-trough`, `sleigh`, idle `reindeer`, and `santa-claus-rigged`) and 3 `village-well` corners.
+- Added `RoamingNPCs.tsx` with 12 GTA-style patrolling NPCs (9 cozy villagers, 2 rigged elves, 1 rigged troll) walking along street waypoints and pausing in idle poses.
+- Added Resident House Finder (`@username` / plot search) in `GameMenu.tsx`.
+
+## [Phase 1 - Real 3D GLB Models, Outfit Customizer & Shader Snowfall] - 2026-12-15
+### Added
+- Integrated real 3D GLB assets into `public/assets/models/` with local Meshopt + KTX2/Basis decoding in `src/lib/assetLoader.ts` (`public/basis/`).
+- Replaced primitive avatar with 8 real rigged GLB character outfits (`src/data/characterOutfits.ts`, `AvatarModel.tsx`, `AvatarAnimations.ts`) supporting skeletal `idle`, `walk`, `run`, `wave`, and `jump` animations.
+- Added random initial outfit spawning and interactive `src/features/avatar/AvatarCustomizer.tsx` panel accessible via the HUD.
+- Replaced geometric Santa Claus, Snowman, and Gift Boxes with real 3D GLB models (`SantaClaus.tsx` idle outside Santa's Workshop, `Snowman.tsx`, `Decorations.tsx` with `sleigh.glb`, `sack-of-presents.glb`, `gift-*.glb`) and added idle 3D `Reindeer.tsx` and `NutcrackerNPC.tsx` models.
+- Upgraded `Snowfall.tsx` to a GPU `ShaderMaterial` particle system with soft radial snowflakes, swirling wind drift, twinkle, and zero per-frame CPU particle updates.
+
+## [Phase 1 - Dual Camera Update] - 2026-12-14
+### Added
+- Implemented Dynamic Dual Camera System (`src/game/camera/DynamicCameraController.tsx`, `src/game/camera/CameraController.ts`) supporting smooth automatic transitions between **Mode 1 (Bird's-Eye Exploration)** and **Mode 2 (Third-Person Interaction)**.
+- Implemented reusable interaction registration and proximity selection (`src/features/interactions/interactionRegistry.ts`, `src/features/interactions/useInteractionDetector.ts`, `src/data/interactables.ts`) with distance hysteresis, priority, availability fallback, and mode-switch cooldown.
+- Added third-person camera obstruction avoidance (`buildCameraObstacles` + `resolveCameraObstructions`) to prevent clipping into houses, landmarks, and trees.
+- Added `SantaClaus.tsx` outside Santa's Workshop and `InteractionPrompt.tsx` (`Press E` / mobile tap button + contextual `InteractionModal`).
+- Updated `movement.ts` and `usePlayerMovement.ts` to read `cameraBasisRef` for smooth movement across Mode 1 and Mode 2 transitions.
+
+## [Phase 1] - 2026-12-14
+### Added
+- Initialized React 19 + Vite 6 + TypeScript 5.8 + Tailwind CSS v4 + Three.js + `@react-three/fiber` v9 + `@react-three/drei` v10.
+- Implemented `scripts/parseFollowers.ts` with persistent resident-to-plot mapping and generated gitignored `private-data/initialResidents.json` and `private-data/seed_houses.sql` (`419` unique residents; rerunning preserves all `419` existing houses).
+- Implemented deterministic `src/lib/plotGenerator.ts` supporting `north_street`, `snowflake_street`, and `candy_cane_street` around Central Christmas Plaza and the South Public District.
+- Built 3D Christmas village scene: `ChristmasPlaza.tsx` (Central Plaza, Giant Christmas Tree, Santa's Workshop, Christmas Cafe, Snowman Park, Gift Collection Zone, Mini-game Arena, connected roads), `StreetLamps.tsx`, `Decorations.tsx`, `Snowman.tsx`, `Snowfall.tsx`, `WorldLighting.tsx`, `WorldEnvironment.tsx`, and `WorldBounds.tsx`.
+- Built 5 sample houses (`src/data/sampleResidents.ts`) with fenced compounds, open front gates, pathways, glowing windows, and `@username` nameboards (`HousesInstanced.tsx`, `HouseCompound.tsx`, `HouseModel.tsx`, `HouseNameboard.tsx`).
+- Built controllable low-poly player avatar (`PlayerAvatar.tsx`, `AvatarModel.tsx`, `AvatarAnimations.tsx`, `PlayerNameTag.tsx`), 2D collision + delta-time movement physics (`collision.ts`, `movement.ts`), bounded `IsometricCamera.tsx` / `CameraController.ts`, desktop WASD/Arrow/Space controls (`DesktopControls.ts`), and touch `MobileJoystick.tsx`.
+- Built HUD & UI shell (`GameHUD.tsx`, `PlayerProfileCard.tsx`, `GameMenu.tsx`, `WelcomeModal.tsx`, `LoadingScreen.tsx`, `Button.tsx`, `Modal.tsx`) with quality presets (`low`/`medium`/`high`).
+
+## [Phase 0] - 2026-12-14
+### Added
+- Audited existing project directory and validated `followers_1.json` structure (`419` unique valid records, `0` duplicates, `0` invalid records; timestamp range `2022-05-22T07:50:18Z` to `2026-12-11T12:52:23Z`).
+- Verified local toolchain (`Node v22.21.0`, `npm 10.9.4`, `Git 2.51.1`).
+- Created `.gitignore` protecting `followers_1.json`, `private-data/`, and `.env*` files.
+- Created `.env.example` template for Supabase public client configuration.
+- Created core project documentation: `README.md`, `MASTER_PROMPT.md`, `ARCHITECTURE.md`, `DEVELOPMENT_PLAN.md`, `CHANGELOG.md`.
+- Created technical design documentation in `docs/`: `GAME_DESIGN.md`, `DATABASE_DESIGN.md`, `MULTIPLAYER_DESIGN.md`, and `PERFORMANCE_GUIDE.md`.
+
+### Changed
+- Strengthened permanent house assignment architecture in `ARCHITECTURE.md` and `docs/DATABASE_DESIGN.md` to enforce a persistent resident-to-plot mapping where existing `resident_id`, `house_id`, `plot_id`, and coordinates are never regenerated from follower array order and new residents are only allocated to unused plots.

@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { buildWorldColliders } from '../../game/physics/collision';
+import {
+  DEFAULT_ISOMETRIC_BASIS,
+  stepPlayerMovement,
+  type BikeSteerInput,
+} from '../../game/physics/movement';
+import type {
+  CameraBasis,
+  PlayerRuntimeState,
+  SampleResidentHouse,
+} from '../../types/game';
+import { bindDesktopControls, createDesktopInputState } from './DesktopControls';
+import type { JoystickVector } from './MobileJoystick';
+
+interface UsePlayerMovementOptions {
+  initialSpawn: { x: number; z: number };
+  houses: SampleResidentHouse[];
+  ridingSpeedRef?: React.MutableRefObject<number | null>;
+}
+
+/**
+ * Decouples desktop/mobile input handling from Three.js rendering.
+ * High-frequency position/velocity state lives in `playerStateRef`.
+ */
+export function usePlayerMovement({
+  initialSpawn,
+  houses,
+  ridingSpeedRef,
+}: UsePlayerMovementOptions) {
+  const playerStateRef = useRef<PlayerRuntimeState>({
+    x: initialSpawn.x,
+    y: 0,
+    z: initialSpawn.z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    rotY: 0,
+    grounded: true,
+    anim: 'idle',
+    emoteTimer: 0,
+    emoteKind: null,
+  });
+
+  const cameraBasisRef = useRef<CameraBasis>({ ...DEFAULT_ISOMETRIC_BASIS });
+  const desktopInputRef = useRef(createDesktopInputState());
+  const joystickRef = useRef<JoystickVector>({ x: 0, y: 0 });
+  const bikeSteerRef = useRef<BikeSteerInput>({
+    forward: false,
+    backward: false,
+    left: false,
+    right: false,
+  });
+  const touchSprintRef = useRef(false);
+  const touchJumpQueuedRef = useRef(false);
+
+  const colliders = useMemo(() => buildWorldColliders(houses), [houses]);
+
+  useEffect(() => {
+    return bindDesktopControls(desktopInputRef.current);
+  }, []);
+
+  const triggerJump = useCallback(() => {
+    touchJumpQueuedRef.current = true;
+  }, []);
+
+  const setTouchSprint = useCallback((sprinting: boolean) => {
+    touchSprintRef.current = sprinting;
+  }, []);
+
+  const triggerEmote = useCallback((emote: 'wave' | 'dance' | 'sit') => {
+    const s = playerStateRef.current;
+    s.emoteKind = emote;
+    s.emoteTimer = emote === 'sit' ? 8 : 3.2;
+  }, []);
+
+  const teleportToSpawn = useCallback((x: number, z: number) => {
+    const s = playerStateRef.current;
+    s.x = x;
+    s.y = 0;
+    s.z = z;
+    s.vx = 0;
+    s.vy = 0;
+    s.vz = 0;
+    s.grounded = true;
+    s.emoteKind = null;
+    s.emoteTimer = 0;
+  }, []);
+
+  const stepFrame = useCallback(
+    (dt: number) => {
+      const k = desktopInputRef.current;
+      const j = joystickRef.current;
+
+      const kbX = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+      const kbY = (k.up ? 1 : 0) - (k.down ? 1 : 0);
+
+      const moveX = Math.abs(j.x) > 0.05 ? j.x : kbX;
+      const moveY = Math.abs(j.y) > 0.05 ? j.y : kbY;
+      const jumpPressed = k.jump || touchJumpQueuedRef.current;
+      touchJumpQueuedRef.current = false;
+
+      stepPlayerMovement(
+        playerStateRef.current,
+        {
+          moveX,
+          moveY,
+          sprint: k.sprint || touchSprintRef.current,
+          jumpPressed,
+          cameraBasis: cameraBasisRef.current,
+          ridingSpeed: ridingSpeedRef?.current ?? null,
+          bikeSteer: bikeSteerRef.current,
+        },
+        colliders,
+        dt
+      );
+    },
+    [colliders, ridingSpeedRef]
+  );
+
+  return {
+    playerStateRef,
+    cameraBasisRef,
+    joystickRef,
+    bikeSteerRef,
+    stepFrame,
+    triggerJump,
+    setTouchSprint,
+    triggerEmote,
+    teleportToSpawn,
+  };
+}
