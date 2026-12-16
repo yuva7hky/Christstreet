@@ -4,10 +4,17 @@ interface ModalProps {
   open: boolean;
   title: string;
   onClose?: () => void;
+  maxWidthClass?: string;
   children: ReactNode;
 }
 
-export function Modal({ open, title, onClose, children }: ModalProps) {
+export function Modal({
+  open,
+  title,
+  onClose,
+  maxWidthClass = 'max-w-md',
+  children,
+}: ModalProps) {
   useEffect(() => {
     if (!open || !onClose) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -22,17 +29,19 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
   return (
     <div
       onClick={onClose}
-      className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#050b18]/80 p-4 backdrop-blur-sm"
+      className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#050b18]/80 p-2.5 sm:p-4"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-amber-300/40 bg-[#0b1833]/95 p-5 text-white shadow-2xl"
+        className={`flex max-h-[calc(100dvh-1.25rem)] w-full flex-col rounded-2xl border border-amber-300/40 bg-[#0b1833]/95 p-3.5 text-white shadow-2xl sm:p-5 ${maxWidthClass}`}
       >
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-bold tracking-wide text-amber-300">{title}</h2>
+        <div className="mb-2.5 flex shrink-0 items-center justify-between gap-3">
+          <h2 className="text-base font-bold tracking-wide text-amber-300 sm:text-lg">
+            {title}
+          </h2>
           {onClose && (
             <button
               type="button"
@@ -44,7 +53,7 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
             </button>
           )}
         </div>
-        {children}
+        <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">{children}</div>
       </div>
     </div>
   );

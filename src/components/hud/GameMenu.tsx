@@ -51,8 +51,13 @@ export function GameMenu({
   }, [houses, searchQuery]);
 
   return (
-    <Modal open={open} title={`Village Menu (${houses.length} Homes)`} onClose={onClose}>
-      <div className="space-y-4">
+    <Modal
+      open={open}
+      title={`Village Menu (${houses.length} Homes)`}
+      onClose={onClose}
+      maxWidthClass="max-w-lg"
+    >
+      <div className="space-y-3">
         {/* Find Any Resident House */}
         <div>
           <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
@@ -65,7 +70,7 @@ export function GameMenu({
             placeholder="Search @username or CV-001..."
             className="w-full rounded-xl border border-white/15 bg-[#091224] px-3 py-1.5 text-xs text-white placeholder-slate-400 focus:border-amber-300 focus:outline-none"
           />
-          <div className="mt-1.5 max-h-28 space-y-1 overflow-y-auto pr-1">
+          <div className="mt-1.5 max-h-24 space-y-1 overflow-y-auto pr-1">
             {matchingHouses.map((h) => (
               <div
                 key={h.houseId}
@@ -147,7 +152,7 @@ export function GameMenu({
               Snap to Avatar
             </button>
           </div>
-          <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto pr-1">
+          <div className="grid max-h-28 grid-cols-2 gap-1.5 overflow-y-auto pr-1">
             {WORLD_LOCATIONS.map((loc) => (
               <button
                 key={loc.id}

@@ -206,7 +206,7 @@ export function resolveCameraObstructions(
 export function stepDynamicCamera(
   camState: DynamicCameraState,
   player: { x: number; y: number; z: number; rotY: number },
-  interactionTarget: InteractableTarget | null,
+  _interactionTarget: InteractableTarget | null,
   obstacles: WorldColliders,
   dt: number,
   basisOut?: CameraBasis,
@@ -223,7 +223,7 @@ export function stepDynamicCamera(
   let smoothingSpeed: number;
 
   if (isRidingBike && !camState.focusOverride) {
-    // MODE 2 (Riding): Third-Person Chase Camera with 360° Free-Look Orbit
+    // MODE 2 (Riding Only): Third-Person Chase Camera with 360° Free-Look Orbit
     const cosY = Math.cos(camState.yawOffset);
     const sinY = Math.sin(camState.yawOffset);
     const baseDirX = Math.sin(player.rotY);
@@ -256,65 +256,8 @@ export function stepDynamicCamera(
     desiredLookY = player.y + 1.3;
     desiredLookZ = player.z + dirZ * 3.5;
     smoothingSpeed = 5.4;
-  } else if (interactionTarget && !camState.focusOverride) {
-    // MODE 2: Third-Person Interaction Camera with touch-orbit adjustment
-    const dx = interactionTarget.x - player.x;
-    const dz = interactionTarget.z - player.z;
-    const distXZ = Math.hypot(dx, dz);
-
-    let baseDirX: number;
-    let baseDirZ: number;
-    if (distXZ > 0.25) {
-      baseDirX = dx / distXZ;
-      baseDirZ = dz / distXZ;
-    } else {
-      baseDirX = Math.sin(player.rotY);
-      baseDirZ = Math.cos(player.rotY);
-    }
-
-    const cosY = Math.cos(camState.yawOffset);
-    const sinY = Math.sin(camState.yawOffset);
-    const dirX = baseDirX * cosY - baseDirZ * sinY;
-    const dirZ = baseDirX * sinY + baseDirZ * cosY;
-
-    const rightX = -dirZ;
-    const rightZ = dirX;
-
-    const camDist = interactionTarget.cameraDistance;
-    const camHeight = Math.max(
-      1.7,
-      Math.min(6.5, interactionTarget.cameraHeight + camState.pitchOffset * 3.5)
-    );
-    const shoulder = CAMERA_CONFIG.thirdPerson.shoulderOffset;
-
-    const rawCamX = player.x - dirX * camDist + rightX * shoulder;
-    const rawCamY = player.y + camHeight;
-    const rawCamZ = player.z - dirZ * camDist + rightZ * shoulder;
-
-    const resolved = resolveCameraObstructions(
-      player.x,
-      player.y + CAMERA_CONFIG.thirdPerson.lookHeightOffset,
-      player.z,
-      rawCamX,
-      rawCamY,
-      rawCamZ,
-      obstacles
-    );
-
-    desiredCamX = resolved.x;
-    desiredCamY = resolved.y;
-    desiredCamZ = resolved.z;
-
-    desiredLookX = player.x * 0.45 + interactionTarget.x * 0.55;
-    desiredLookY =
-      (player.y + CAMERA_CONFIG.thirdPerson.lookHeightOffset) * 0.55 +
-      interactionTarget.y * 0.45;
-    desiredLookZ = player.z * 0.45 + interactionTarget.z * 0.55;
-
-    const duration = Math.max(0.25, interactionTarget.transitionDuration);
-    smoothingSpeed = 4.2 / duration;
   } else {
-    // MODE 1: Isometric / Orbit Exploration Camera (360° Free-Look Swipe + Zoom)
+    // MODE 1: Isometric / Orbit Exploration Camera (stays active near objects; 360° swipe + zoom)
     const focus = camState.focusOverride ?? { x: player.x, z: player.z };
     const bounded = clampCameraTarget(focus.x, focus.z);
     const invZoom = 1 / camState.zoom;

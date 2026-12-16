@@ -149,7 +149,6 @@ export function ChristmasWorld({
           nearRadius={preset.houseRadius}
           nameboardRadius={preset.nameboardRadius}
           nameboardLimit={preset.nameboardLimit}
-          showExtraDetail={quality !== 'low'}
         />
 
         <PlayerAvatar
@@ -157,6 +156,7 @@ export function ChristmasWorld({
           appearance={avatarAppearance}
           stateRef={playerStateRef}
           riderOffsetYRef={riderOffsetYRef}
+          ridingVehicleKind={ridingBike?.kind ?? null}
           isLocal
           onStep={onStepPlayer}
         />

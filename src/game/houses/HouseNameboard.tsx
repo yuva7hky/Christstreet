@@ -25,34 +25,35 @@ function getSignboardTexture(username: string, plotId: string): THREE.CanvasText
   }
 
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 72;
+  canvas.width = 512;
+  canvas.height = 144;
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    ctx.fillStyle = '#132036';
-    ctx.fillRect(0, 0, 256, 72);
+    ctx.fillStyle = '#111d33';
+    ctx.fillRect(0, 0, 512, 144);
 
-    ctx.strokeStyle = 'rgba(255, 213, 79, 0.35)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(3, 3, 250, 66);
+    ctx.strokeStyle = 'rgba(255, 213, 79, 0.5)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, 500, 132);
 
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
     const label = `@${username}`;
-    const fontSize = label.length > 18 ? 19 : label.length > 13 ? 22 : 25;
+    const fontSize = label.length > 18 ? 38 : label.length > 13 ? 44 : 50;
     ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
-    ctx.fillText(label, 128, 27, 236);
+    ctx.fillText(label, 256, 54, 472);
 
     ctx.fillStyle = '#ffd54f';
-    ctx.font = '700 17px system-ui, -apple-system, sans-serif';
-    ctx.fillText(plotId, 128, 53, 220);
+    ctx.font = '700 34px system-ui, -apple-system, sans-serif';
+    ctx.fillText(plotId, 256, 106, 440);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   tex.generateMipmaps = false;
   tex.minFilter = THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;

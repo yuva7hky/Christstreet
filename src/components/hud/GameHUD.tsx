@@ -66,7 +66,7 @@ export function GameHUD({
   houses,
   onVisitHouse,
   onOpenCustomizer,
-  cameraMode,
+  cameraMode: _cameraMode,
   promptTarget,
   activeInteraction,
   nearbyBike,
@@ -143,9 +143,7 @@ export function GameHUD({
           <div className="rounded-xl border border-white/20 bg-[#060f22]/95 px-2.5 py-1 text-[11px] font-semibold text-slate-100 md:backdrop-blur-md">
             Camera:{' '}
             <span className="text-amber-300">
-              {(cameraMode === 'interaction' || Boolean(ridingBike)) && !focusLabel
-                ? '3rd-Person'
-                : "Bird's-Eye"}
+              {Boolean(ridingBike) && !focusLabel ? '3rd-Person' : "Bird's-Eye"}
             </span>
           </div>
 

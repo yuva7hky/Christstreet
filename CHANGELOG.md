@@ -13,6 +13,11 @@ All notable changes to CHRIST STREET are documented in this file by development 
 - Added top-left GTA-style circular radar Minimap (`src/features/discovery/Minimap.tsx`) next to `PlayerProfileCard`, showing a rotating player directional arrow, roads, nearby houses, remote online players, own home marker, and proximity-scaled / edge-clamped GTA landmark symbols (`PLAZA`, `SANTA`, `SLEIGH`, `CAFE`, `GIFTS`, `RINK`).
 
 ### Fixed
+- **Visual Polish, Camera Behavior, Bike Handlebar Pose & Responsive Mobile Modals:**
+  - Fixed missing compound perimeter walls in `Low` quality mode (`HousesInstanced.tsx` independent `wallRef`/`wallSnowRef` matrix uploads), upgraded `HouseNameboard.tsx` cached canvases to sharp `512×144` (`anisotropy: 4`), and raised mobile Low defaults (`dpr: 1`, `houseRadius: 34`, `nameboardRadius: 28`, `nameboardLimit: 10`).
+  - Kept Bird's-Eye + 360° Free-Look camera active when approaching objects/buildings in `CameraController.ts`, reserving automatic 3rd-Person Chase Camera exclusively for riding bikes/vehicles.
+  - Added handlebar grip & riding posture (`upperArm.L/R`, `lowerArm.L/R`, `chest` bone pose) in `AvatarModel.tsx` when mounted on bikes/scooters/motorcycle/snowmobile.
+  - Made `Modal.tsx` viewport-safe (`max-h-[calc(100dvh-1.25rem)]` with pinned header & scrollable body) so `GameMenu.tsx` and `AvatarCustomizer.tsx` fit cleanly on landscape mobile screens, and upgraded `AvatarCustomizer.tsx` with a live rotating 3D character preview on the left and outfit selector on the right.
 - **Free Fire / BGMI 360° Touch-Swipe Camera & Ultra-Light Mobile Pipeline (`24.32 MB` Total Assets):**
   - Added `yawOffset` + clamped `pitchOffset` 360° camera orbit in `CameraController.ts` and `DynamicCameraController.tsx` using `targetTouches` (supports simultaneous left-thumb joystick movement + right-thumb camera swipe, 2-finger pinch zoom, and desktop mouse drag).
   - Stripped oversized multi-MB normal/ORM textures on `gingerbread-house-v1-lod0.glb` (`6.60 -> 2.51 MB`), `nutcracker.glb` (`1.65 -> 0.32 MB`), and `reindeer.glb` (`1.56 -> 0.64 MB`), bringing total compressed assets to **24.32 MB** (88.7% reduction).

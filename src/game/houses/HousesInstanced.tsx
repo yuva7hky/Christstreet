@@ -15,7 +15,6 @@ interface HousesInstancedProps {
   nearRadius?: number;
   nameboardRadius?: number;
   nameboardLimit?: number;
-  showExtraDetail?: boolean;
 }
 
 function NearbyGLBHouse({
@@ -64,7 +63,6 @@ export function HousesInstanced({
   nearRadius = 46,
   nameboardRadius = 34,
   nameboardLimit = 16,
-  showExtraDetail = true,
 }: HousesInstancedProps) {
   const [nearbyHouseIds, setNearbyHouseIds] = useState<Set<string>>(() => new Set());
   const [nameboardHouseIds, setNameboardHouseIds] = useState<SampleResidentHouse[]>([]);
@@ -193,7 +191,7 @@ export function HousesInstanced({
     }
 
     // 2. Compound Wall Segments + Top Snow Caps (5 per house, open front gate [-1.35, +1.35])
-    if (wallRef.current && wallSnowRef.current) {
+    if (wallRef.current || wallSnowRef.current) {
       const localWalls = [
         { x: 0, z: -cHalf, sx: cHalf * 2 + 0.28, sz: 0.28 },
         { x: -cHalf, z: 0, sx: 0.28, sz: cHalf * 2 + 0.28 },
@@ -213,22 +211,27 @@ export function HousesInstanced({
           const wx = plotX + lw.x * cos + lw.z * sin;
           const wz = plotZ - lw.x * sin + lw.z * cos;
 
-          dummy.position.set(wx, 0.52, wz);
-          dummy.rotation.set(0, facingYaw, 0);
-          dummy.scale.set(lw.sx, 1.04, lw.sz);
-          dummy.updateMatrix();
-          wallRef.current.setMatrixAt(idx, dummy.matrix);
+          if (wallRef.current) {
+            dummy.position.set(wx, 0.52, wz);
+            dummy.rotation.set(0, facingYaw, 0);
+            dummy.scale.set(lw.sx, 1.04, lw.sz);
+            dummy.updateMatrix();
+            wallRef.current.setMatrixAt(idx, dummy.matrix);
+          }
 
-          dummy.position.set(wx, 1.1, wz);
-          dummy.scale.set(lw.sx + 0.08, 0.14, lw.sz + 0.08);
-          dummy.updateMatrix();
-          wallSnowRef.current.setMatrixAt(idx, dummy.matrix);
+          if (wallSnowRef.current) {
+            dummy.position.set(wx, 1.1, wz);
+            dummy.rotation.set(0, facingYaw, 0);
+            dummy.scale.set(lw.sx + 0.08, 0.14, lw.sz + 0.08);
+            dummy.updateMatrix();
+            wallSnowRef.current.setMatrixAt(idx, dummy.matrix);
+          }
 
           idx++;
         }
       }
-      wallRef.current.instanceMatrix.needsUpdate = true;
-      wallSnowRef.current.instanceMatrix.needsUpdate = true;
+      if (wallRef.current) wallRef.current.instanceMatrix.needsUpdate = true;
+      if (wallSnowRef.current) wallSnowRef.current.instanceMatrix.needsUpdate = true;
     }
 
     // 3. Compound Gate & Corner Pillars (6 per house)
@@ -359,7 +362,7 @@ export function HousesInstanced({
         <meshStandardMaterial roughness={0.92} />
       </instancedMesh>
 
-      {/* 2. Instanced Compound Perimeter Walls (timber walls + optional white snow caps) */}
+      {/* 2. Instanced Compound Perimeter Walls (always show timber walls + white snow caps) */}
       <instancedMesh
         ref={wallRef}
         key={`wall-${count}`}
@@ -370,18 +373,16 @@ export function HousesInstanced({
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color="#6d4c41" roughness={0.85} />
       </instancedMesh>
-      {showExtraDetail && (
-        <instancedMesh
-          ref={wallSnowRef}
-          key={`wall-snow-${count}`}
-          args={[undefined, undefined, count * 5]}
-          frustumCulled={false}
-          receiveShadow
-        >
-          <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color="#f4f8fb" roughness={0.88} />
-        </instancedMesh>
-      )}
+      <instancedMesh
+        ref={wallSnowRef}
+        key={`wall-snow-${count}`}
+        args={[undefined, undefined, count * 5]}
+        frustumCulled={false}
+        receiveShadow
+      >
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#f4f8fb" roughness={0.88} />
+      </instancedMesh>
 
       {/* 3. Instanced Compound Gate & Corner Pillars */}
       <instancedMesh
@@ -395,17 +396,15 @@ export function HousesInstanced({
       </instancedMesh>
 
       {/* 4. Instanced Nameboard Posts */}
-      {showExtraDetail && (
-        <instancedMesh
-          ref={postRef}
-          key={`post-${count}`}
-          args={[undefined, undefined, count]}
-          frustumCulled={false}
-        >
-          <boxGeometry args={[0.18, 1.44, 0.18]} />
-          <meshStandardMaterial color="#5d4037" roughness={0.85} />
-        </instancedMesh>
-      )}
+      <instancedMesh
+        ref={postRef}
+        key={`post-${count}`}
+        args={[undefined, undefined, count]}
+        frustumCulled={false}
+      >
+        <boxGeometry args={[0.18, 1.44, 0.18]} />
+        <meshStandardMaterial color="#5d4037" roughness={0.85} />
+      </instancedMesh>
 
       {/* 5. Distant Proxy Houses */}
       <instancedMesh

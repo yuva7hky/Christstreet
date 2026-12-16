@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { VehicleKind } from '../../data/bikes';
 import type {
   AvatarAnimationState,
   AvatarAppearance,
@@ -14,6 +15,7 @@ interface PlayerAvatarProps {
   appearance: AvatarAppearance;
   stateRef: React.MutableRefObject<PlayerRuntimeState>;
   riderOffsetYRef?: React.MutableRefObject<number>;
+  ridingVehicleKind?: VehicleKind | null;
   isLocal?: boolean;
   onStep?: (dt: number) => void;
 }
@@ -27,6 +29,7 @@ export function PlayerAvatar({
   appearance,
   stateRef,
   riderOffsetYRef,
+  ridingVehicleKind = null,
   isLocal = true,
   onStep,
 }: PlayerAvatarProps) {
@@ -54,7 +57,11 @@ export function PlayerAvatar({
       ref={rootRef}
       position={[stateRef.current.x, stateRef.current.y, stateRef.current.z]}
     >
-      <AvatarModel appearance={appearance} animRef={animRef} />
+      <AvatarModel
+        appearance={appearance}
+        animRef={animRef}
+        ridingVehicleKind={ridingVehicleKind}
+      />
       <PlayerNameTag username={username} isLocal={isLocal} />
     </group>
   );
