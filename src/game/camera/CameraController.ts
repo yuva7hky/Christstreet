@@ -18,7 +18,13 @@ export interface DynamicCameraState {
   lookY: number;
   lookZ: number;
   zoom: number;
+  yawOffset: number;
+  pitchOffset: number;
   focusOverride: { x: number; z: number } | null;
+}
+
+export function clampPitchOffset(pitch: number): number {
+  return Math.max(-0.35, Math.min(0.45, pitch));
 }
 
 /**
@@ -217,11 +223,16 @@ export function stepDynamicCamera(
   let smoothingSpeed: number;
 
   if (isRidingBike && !camState.focusOverride) {
-    // MODE 2 (Riding): Third-Person Chase Camera behind and slightly above rider
-    const dirX = Math.sin(player.rotY);
-    const dirZ = Math.cos(player.rotY);
+    // MODE 2 (Riding): Third-Person Chase Camera with 360° Free-Look Orbit
+    const cosY = Math.cos(camState.yawOffset);
+    const sinY = Math.sin(camState.yawOffset);
+    const baseDirX = Math.sin(player.rotY);
+    const baseDirZ = Math.cos(player.rotY);
+    const dirX = baseDirX * cosY - baseDirZ * sinY;
+    const dirZ = baseDirX * sinY + baseDirZ * cosY;
+
     const camDist = 6.2;
-    const camHeight = 2.9;
+    const camHeight = Math.max(1.7, Math.min(6.4, 2.9 + camState.pitchOffset * 4.2));
 
     const rawCamX = player.x - dirX * camDist;
     const rawCamY = player.y + camHeight;
@@ -244,28 +255,36 @@ export function stepDynamicCamera(
     desiredLookX = player.x + dirX * 3.5;
     desiredLookY = player.y + 1.3;
     desiredLookZ = player.z + dirZ * 3.5;
-    smoothingSpeed = 4.6;
+    smoothingSpeed = 5.4;
   } else if (interactionTarget && !camState.focusOverride) {
-    // MODE 2: Third-Person Interaction Camera
+    // MODE 2: Third-Person Interaction Camera with touch-orbit adjustment
     const dx = interactionTarget.x - player.x;
     const dz = interactionTarget.z - player.z;
     const distXZ = Math.hypot(dx, dz);
 
-    let dirX: number;
-    let dirZ: number;
+    let baseDirX: number;
+    let baseDirZ: number;
     if (distXZ > 0.25) {
-      dirX = dx / distXZ;
-      dirZ = dz / distXZ;
+      baseDirX = dx / distXZ;
+      baseDirZ = dz / distXZ;
     } else {
-      dirX = Math.sin(player.rotY);
-      dirZ = Math.cos(player.rotY);
+      baseDirX = Math.sin(player.rotY);
+      baseDirZ = Math.cos(player.rotY);
     }
+
+    const cosY = Math.cos(camState.yawOffset);
+    const sinY = Math.sin(camState.yawOffset);
+    const dirX = baseDirX * cosY - baseDirZ * sinY;
+    const dirZ = baseDirX * sinY + baseDirZ * cosY;
 
     const rightX = -dirZ;
     const rightZ = dirX;
 
     const camDist = interactionTarget.cameraDistance;
-    const camHeight = interactionTarget.cameraHeight;
+    const camHeight = Math.max(
+      1.7,
+      Math.min(6.5, interactionTarget.cameraHeight + camState.pitchOffset * 3.5)
+    );
     const shoulder = CAMERA_CONFIG.thirdPerson.shoulderOffset;
 
     const rawCamX = player.x - dirX * camDist + rightX * shoulder;
@@ -295,18 +314,26 @@ export function stepDynamicCamera(
     const duration = Math.max(0.25, interactionTarget.transitionDuration);
     smoothingSpeed = 4.2 / duration;
   } else {
-    // MODE 1: Isometric Bird's-Eye Exploration Camera
+    // MODE 1: Isometric / Orbit Exploration Camera (360° Free-Look Swipe + Zoom)
     const focus = camState.focusOverride ?? { x: player.x, z: player.z };
     const bounded = clampCameraTarget(focus.x, focus.z);
     const invZoom = 1 / camState.zoom;
+
+    const cosY = Math.cos(camState.yawOffset);
+    const sinY = Math.sin(camState.yawOffset);
+    const baseX = CAMERA_CONFIG.offsetX * invZoom;
+    const baseZ = CAMERA_CONFIG.offsetZ * invZoom;
+    const rotX = baseX * cosY + baseZ * sinY;
+    const rotZ = -baseX * sinY + baseZ * cosY;
+    const camY = Math.max(5.5, CAMERA_CONFIG.offsetY * invZoom * (1 + camState.pitchOffset));
 
     desiredLookX = bounded.x;
     desiredLookY = 0.8;
     desiredLookZ = bounded.z;
 
-    desiredCamX = bounded.x + CAMERA_CONFIG.offsetX * invZoom;
-    desiredCamY = CAMERA_CONFIG.offsetY * invZoom;
-    desiredCamZ = bounded.z + CAMERA_CONFIG.offsetZ * invZoom;
+    desiredCamX = bounded.x + rotX;
+    desiredCamY = camY;
+    desiredCamZ = bounded.z + rotZ;
     smoothingSpeed = CAMERA_CONFIG.followSmoothing;
   }
 

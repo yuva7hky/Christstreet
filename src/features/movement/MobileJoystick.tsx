@@ -66,7 +66,7 @@ export function MobileJoystick({
       <button
         type="button"
         onClick={onWave}
-        className="pointer-events-auto fixed bottom-36 left-7 z-30 flex items-center gap-1 rounded-full border border-white/25 bg-[#081227]/85 px-3.5 py-2 text-xs font-bold text-white shadow-lg backdrop-blur-md active:scale-95"
+        className="pointer-events-auto fixed bottom-36 left-7 z-30 flex items-center gap-1 rounded-full border border-white/25 bg-[#081227]/90 px-3.5 py-2 text-xs font-bold text-white shadow-lg md:backdrop-blur-md active:scale-95"
       >
         👋 Wave
       </button>
@@ -92,7 +92,7 @@ export function MobileJoystick({
           }
         }}
         onPointerCancel={resetStick}
-        className="pointer-events-auto fixed bottom-5 left-5 z-30 flex h-28 w-28 touch-none items-center justify-center rounded-full border-2 border-white/30 bg-[#081227]/70 backdrop-blur-md shadow-lg"
+        className="pointer-events-auto fixed bottom-5 left-5 z-30 flex h-28 w-28 touch-none items-center justify-center rounded-full border-2 border-white/30 bg-[#081227]/85 shadow-lg md:backdrop-blur-md"
       >
         <div
           className="h-12 w-12 rounded-full border border-amber-200/80 bg-gradient-to-br from-amber-300/90 to-red-500/90 shadow-md transition-transform duration-75"
@@ -106,7 +106,7 @@ export function MobileJoystick({
       <button
         type="button"
         onClick={onDance}
-        className="pointer-events-auto fixed bottom-24 right-5 z-30 flex items-center gap-1 rounded-full border border-white/25 bg-[#081227]/85 px-3.5 py-2 text-xs font-bold text-white shadow-lg backdrop-blur-md active:scale-95"
+        className="pointer-events-auto fixed bottom-24 right-5 z-30 flex items-center gap-1 rounded-full border border-white/25 bg-[#081227]/90 px-3.5 py-2 text-xs font-bold text-white shadow-lg md:backdrop-blur-md active:scale-95"
       >
         💃 Dance
       </button>
@@ -119,7 +119,7 @@ export function MobileJoystick({
             e.preventDefault();
             onJump();
           }}
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-300/60 bg-red-600/90 text-[11px] font-bold text-white shadow-lg backdrop-blur-md active:scale-95"
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-300/60 bg-red-600/95 text-[11px] font-bold text-white shadow-lg md:backdrop-blur-md active:scale-95"
         >
           JUMP
         </button>
@@ -138,10 +138,10 @@ export function MobileJoystick({
             setSprinting(false);
             onSprintChange(false);
           }}
-          className={`flex h-16 w-16 items-center justify-center rounded-full border-2 text-xs font-bold shadow-lg backdrop-blur-md transition ${
+          className={`flex h-16 w-16 items-center justify-center rounded-full border-2 text-xs font-bold shadow-lg transition md:backdrop-blur-md ${
             sprinting
               ? 'border-amber-300 bg-amber-400 text-slate-900 scale-95'
-              : 'border-white/30 bg-[#081227]/80 text-white'
+              : 'border-white/30 bg-[#081227]/90 text-white'
           }`}
         >
           RUN

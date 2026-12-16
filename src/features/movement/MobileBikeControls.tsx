@@ -33,7 +33,7 @@ export function MobileBikeControls({ bikeSteerRef }: MobileBikeControlsProps) {
           type="button"
           aria-label="Steer Left"
           {...bindHold('left')}
-          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-white/30 bg-[#081227]/85 text-lg font-bold text-white shadow-lg backdrop-blur-md active:scale-95 active:border-amber-300"
+          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-white/30 bg-[#081227]/90 text-lg font-bold text-white shadow-lg md:backdrop-blur-md active:scale-95 active:border-amber-300"
         >
           ◀
         </button>
@@ -41,7 +41,7 @@ export function MobileBikeControls({ bikeSteerRef }: MobileBikeControlsProps) {
           type="button"
           aria-label="Steer Right"
           {...bindHold('right')}
-          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-white/30 bg-[#081227]/85 text-lg font-bold text-white shadow-lg backdrop-blur-md active:scale-95 active:border-amber-300"
+          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-white/30 bg-[#081227]/90 text-lg font-bold text-white shadow-lg md:backdrop-blur-md active:scale-95 active:border-amber-300"
         >
           ▶
         </button>
@@ -53,7 +53,7 @@ export function MobileBikeControls({ bikeSteerRef }: MobileBikeControlsProps) {
           type="button"
           aria-label="Backward"
           {...bindHold('backward')}
-          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-white/30 bg-[#081227]/85 text-[11px] font-bold text-slate-100 shadow-lg backdrop-blur-md active:scale-95 active:border-amber-300"
+          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-white/30 bg-[#081227]/90 text-[11px] font-bold text-slate-100 shadow-lg md:backdrop-blur-md active:scale-95 active:border-amber-300"
         >
           ▼ BACK
         </button>
@@ -61,7 +61,7 @@ export function MobileBikeControls({ bikeSteerRef }: MobileBikeControlsProps) {
           type="button"
           aria-label="Forward"
           {...bindHold('forward')}
-          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-emerald-300/70 bg-emerald-600/90 text-[11px] font-bold text-white shadow-lg backdrop-blur-md active:scale-95"
+          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-emerald-300/70 bg-emerald-600/95 text-[11px] font-bold text-white shadow-lg md:backdrop-blur-md active:scale-95"
         >
           ▲ GO
         </button>

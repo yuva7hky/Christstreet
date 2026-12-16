@@ -22,7 +22,7 @@ export function PlayerProfileCard({
   onReturnCameraToPlayer,
 }: PlayerProfileCardProps) {
   return (
-    <div className="pointer-events-auto flex flex-col gap-2 rounded-2xl border border-white/15 bg-[#0b162c]/80 p-3 text-white shadow-xl backdrop-blur-md">
+    <div className="pointer-events-auto flex flex-col gap-2 rounded-2xl border border-white/15 bg-[#0b162c]/90 p-2.5 text-white shadow-xl sm:p-3 md:backdrop-blur-md">
       <div className="flex items-center gap-2.5">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-amber-500 text-sm font-bold shadow">
           🎄

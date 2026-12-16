@@ -10,6 +10,30 @@ const gltfPromiseCache = new Map<string, Promise<GLTF>>();
 let sharedKtx2Loader: KTX2Loader | null = null;
 let sharedGltfLoader: GLTFLoader | null = null;
 
+// Stagger simultaneous GLB network+decode jobs so mobile frames never stall on startup
+const MAX_CONCURRENT_LOADS = 2;
+let activeLoadCount = 0;
+const loadWaitQueue: Array<() => void> = [];
+
+function acquireLoadSlot(): Promise<void> {
+  if (activeLoadCount < MAX_CONCURRENT_LOADS) {
+    activeLoadCount++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    loadWaitQueue.push(() => {
+      activeLoadCount++;
+      resolve();
+    });
+  });
+}
+
+function releaseLoadSlot(): void {
+  activeLoadCount = Math.max(0, activeLoadCount - 1);
+  const next = loadWaitQueue.shift();
+  if (next) next();
+}
+
 function getConfiguredLoader(renderer: THREE.WebGLRenderer): GLTFLoader {
   if (!sharedKtx2Loader) {
     sharedKtx2Loader = new KTX2Loader();
@@ -27,7 +51,7 @@ function getConfiguredLoader(renderer: THREE.WebGLRenderer): GLTFLoader {
 }
 
 /**
- * Loads and caches a GLB asset using Meshopt + KTX2/Basis decoders.
+ * Loads and caches a GLB asset with staggered concurrency + Meshopt/KTX2 decoding.
  */
 export function loadGLBAsset(
   url: string,
@@ -37,12 +61,35 @@ export function loadGLBAsset(
   if (existing) return existing;
 
   const loader = getConfiguredLoader(renderer);
-  const promise = new Promise<GLTF>((resolve, reject) => {
-    loader.load(url, resolve, undefined, (err) => {
-      gltfPromiseCache.delete(url);
-      reject(err);
-    });
-  });
+  const promise = acquireLoadSlot().then(
+    () =>
+      new Promise<GLTF>((resolve, reject) => {
+        loader.load(
+          url,
+          (gltf) => {
+            gltf.scene.traverse((obj) => {
+              const mesh = obj as THREE.Mesh;
+              if (!mesh.isMesh) return;
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              for (const mat of mats) {
+                const std = mat as THREE.MeshStandardMaterial;
+                if (std && std.map) {
+                  std.map.anisotropy = 1;
+                }
+              }
+            });
+            releaseLoadSlot();
+            resolve(gltf);
+          },
+          undefined,
+          (err) => {
+            releaseLoadSlot();
+            gltfPromiseCache.delete(url);
+            reject(err);
+          }
+        );
+      })
+  );
 
   gltfPromiseCache.set(url, promise);
   return promise;

@@ -120,7 +120,7 @@ export function GameHUD({
 
         <div className="pointer-events-auto flex flex-col items-end gap-1.5">
           {/* Online Counter (e.g. 1 / 419) */}
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-[#060f22]/95 px-3 py-1.5 text-xs font-bold text-white shadow-lg backdrop-blur-md">
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-[#060f22]/95 px-3 py-1.5 text-xs font-bold text-white shadow-lg md:backdrop-blur-md">
             <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
             <span>
               Online: <span className="text-emerald-300">{onlineCount}</span> / {totalResidents}
@@ -140,7 +140,7 @@ export function GameHUD({
           </div>
 
           {/* Camera Mode Badge & Zoom Controls */}
-          <div className="rounded-xl border border-white/20 bg-[#060f22]/90 px-2.5 py-1 text-[11px] font-semibold text-slate-100 backdrop-blur-md">
+          <div className="rounded-xl border border-white/20 bg-[#060f22]/95 px-2.5 py-1 text-[11px] font-semibold text-slate-100 md:backdrop-blur-md">
             Camera:{' '}
             <span className="text-amber-300">
               {(cameraMode === 'interaction' || Boolean(ridingBike)) && !focusLabel
@@ -149,7 +149,7 @@ export function GameHUD({
             </span>
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl border border-white/20 bg-[#060f22]/90 p-1 backdrop-blur-md">
+          <div className="flex items-center gap-1 rounded-xl border border-white/20 bg-[#060f22]/95 p-1 md:backdrop-blur-md">
             <button
               type="button"
               onClick={() => onZoomChange(Math.max(CAMERA_CONFIG.minZoom, zoom - 0.15))}
@@ -175,7 +175,7 @@ export function GameHUD({
 
       {/* Clear High-Contrast Toast / Status Message */}
       {statusToast && (
-        <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-amber-300/65 bg-[#060f22]/95 px-4 py-2.5 text-xs font-semibold text-white shadow-2xl backdrop-blur-md">
+        <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-amber-300/65 bg-[#060f22]/95 px-4 py-2.5 text-xs font-semibold text-white shadow-2xl md:backdrop-blur-md">
           <span className="text-amber-300">✨</span>
           <span className="leading-snug">{statusToast}</span>
           <button
@@ -191,7 +191,7 @@ export function GameHUD({
 
       {/* Camera Focus Banner */}
       {focusLabel && (
-        <div className="pointer-events-auto mx-auto flex items-center gap-3 rounded-full border border-amber-300/60 bg-[#060f22]/95 px-4 py-1.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
+        <div className="pointer-events-auto mx-auto flex items-center gap-3 rounded-full border border-amber-300/60 bg-[#060f22]/95 px-4 py-1.5 text-xs font-semibold text-white shadow-xl md:backdrop-blur-md">
           <span>
             Viewing: <strong className="text-amber-300">{focusLabel}</strong>
           </span>
@@ -212,7 +212,7 @@ export function GameHUD({
             <button
               type="button"
               onClick={onToggleBike}
-              className={`pointer-events-auto rounded-2xl border-2 px-5 py-2.5 text-xs font-extrabold text-white shadow-2xl backdrop-blur-md active:scale-95 ${
+              className={`pointer-events-auto rounded-2xl border-2 px-5 py-2.5 text-xs font-extrabold text-white shadow-2xl md:backdrop-blur-md active:scale-95 ${
                 ridingBike
                   ? 'border-red-300/75 bg-red-600/95'
                   : 'border-emerald-300/80 bg-emerald-600/95'
@@ -227,7 +227,7 @@ export function GameHUD({
             <button
               type="button"
               onClick={onInteract}
-              className="pointer-events-auto max-w-[190px] truncate rounded-2xl border-2 border-amber-300/80 bg-[#060f22]/95 px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-2xl backdrop-blur-md active:scale-95"
+              className="pointer-events-auto max-w-[190px] truncate rounded-2xl border-2 border-amber-300/80 bg-[#060f22]/95 px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-2xl md:backdrop-blur-md active:scale-95"
             >
               Interact: {promptTarget.label}
             </button>
@@ -236,7 +236,7 @@ export function GameHUD({
       ) : (
         <div className="mb-1 flex flex-col items-center">
           {(ridingBike || nearbyBike) && (
-            <div className="pointer-events-auto mx-auto mb-2 flex items-center gap-3 rounded-2xl border border-emerald-300/65 bg-[#060f22]/95 px-4 py-2.5 text-white shadow-2xl backdrop-blur-md">
+            <div className="pointer-events-auto mx-auto mb-2 flex items-center gap-3 rounded-2xl border border-emerald-300/65 bg-[#060f22]/95 px-4 py-2.5 text-white shadow-2xl md:backdrop-blur-md">
               <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-emerald-300/75 bg-emerald-400/25 px-1.5 text-xs font-extrabold text-emerald-300">
                 E
               </span>
@@ -253,7 +253,7 @@ export function GameHUD({
           {!activeInteraction && !ridingBike && !nearbyBike && (
             <InteractionPrompt target={promptTarget} onInteract={onInteract} />
           )}
-          <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-white/20 bg-[#060f22]/90 px-2.5 py-1.5 shadow-lg backdrop-blur-md">
+          <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-white/20 bg-[#060f22]/90 px-2.5 py-1.5 shadow-lg md:backdrop-blur-md">
             <Button size="sm" variant="ghost" onClick={() => onEmote('wave')}>
               👋 Wave
             </Button>

@@ -1,7 +1,9 @@
 import { Text } from '@react-three/drei';
+import type { PlayerRuntimeState } from '../../types/game';
 import { ChristmasTree } from './ChristmasTree';
 import { GiftBox } from './Decorations';
 import { IceSkatingRink } from './IceSkatingRink';
+import { ProximityZone } from './ProximityZone';
 import { RoadNetwork } from './RoadNetwork';
 
 function LandmarkBuilding({
@@ -148,7 +150,13 @@ function SantasWalledCompound() {
  * Open-world terrain, Central Christmas Plaza, instanced GLB RoadNetwork,
  * Unified Santa Workshop & Reindeer Yard, Christmas Cafe, Gift Zone, and Ice Skating Rink.
  */
-export function ChristmasPlaza() {
+export function ChristmasPlaza({
+  playerStateRef,
+  renderRadius = 60,
+}: {
+  playerStateRef: React.MutableRefObject<PlayerRuntimeState>;
+  renderRadius?: number;
+}) {
   return (
     <group>
       {/* Open-World Snow Ground Plane */}
@@ -170,8 +178,15 @@ export function ChristmasPlaza() {
       {/* Instanced 3D Road Network */}
       <RoadNetwork />
 
-      {/* Giant Real 3D Central Christmas Tree */}
-      <ChristmasTree position={[0, 0, 0]} giant />
+      {/* Giant Real 3D Central Christmas Tree (proximity-culled) */}
+      <ProximityZone
+        centerX={0}
+        centerZ={0}
+        radius={renderRadius + 24}
+        playerStateRef={playerStateRef}
+      >
+        <ChristmasTree position={[0, 0, 0]} giant />
+      </ProximityZone>
 
       {/* Unified Low-Walled Santa's Workshop & Reindeer Compound */}
       <SantasWalledCompound />
@@ -202,9 +217,16 @@ export function ChristmasPlaza() {
           <boxGeometry args={[4.6, 1.8, 3.2]} />
           <meshStandardMaterial color="#2e7d32" roughness={0.75} />
         </mesh>
-        <GiftBox position={[-1.4, 1.8, 0]} size={0.9} variant="red" />
-        <GiftBox position={[0, 1.8, 0.2]} size={1.05} variant="checked" />
-        <GiftBox position={[1.4, 1.8, -0.1]} size={0.85} variant="dotted" />
+        <ProximityZone
+          centerX={24}
+          centerZ={62}
+          radius={renderRadius + 18}
+          playerStateRef={playerStateRef}
+        >
+          <GiftBox position={[-1.4, 1.8, 0]} size={0.9} variant="red" />
+          <GiftBox position={[0, 1.8, 0.2]} size={1.05} variant="checked" />
+          <GiftBox position={[1.4, 1.8, -0.1]} size={0.85} variant="dotted" />
+        </ProximityZone>
         <Text
           position={[0, 3.3, 0]}
           fontSize={0.48}
@@ -231,8 +253,15 @@ export function ChristmasPlaza() {
         SNOWMAN PARK
       </Text>
 
-      {/* Real 3D Ice Skating Rink replacing Mini-Game Arena */}
-      <IceSkatingRink position={[0, 0, 86]} />
+      {/* Real 3D Ice Skating Rink (proximity-culled) */}
+      <ProximityZone
+        centerX={0}
+        centerZ={86}
+        radius={renderRadius + 28}
+        playerStateRef={playerStateRef}
+      >
+        <IceSkatingRink position={[0, 0, 86]} />
+      </ProximityZone>
     </group>
   );
 }

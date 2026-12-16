@@ -442,7 +442,7 @@ export function Minimap({
       className="pointer-events-none relative shrink-0 select-none"
       aria-label="Village radar minimap"
     >
-      <div className="relative flex items-center justify-center rounded-full bg-slate-950/75 p-0.5 shadow-xl ring-1 ring-white/15 backdrop-blur-md">
+      <div className="relative flex items-center justify-center rounded-full bg-slate-950/85 p-0.5 shadow-xl ring-1 ring-white/15 md:backdrop-blur-md">
         <canvas
           ref={canvasRef}
           className="block h-[82px] w-[82px] rounded-full sm:h-[112px] sm:w-[112px]"

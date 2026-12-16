@@ -115,9 +115,15 @@ export function ChristmasWorld({
         />
         <WorldLighting shadowsEnabled={preset.shadows} playerStateRef={playerStateRef} />
 
-        <ChristmasPlaza />
+        <ChristmasPlaza
+          playerStateRef={playerStateRef}
+          renderRadius={preset.npcRenderRadius}
+        />
         <StreetLamps />
-        <Decorations />
+        <Decorations
+          playerStateRef={playerStateRef}
+          renderRadius={preset.npcRenderRadius}
+        />
         <NatureWilderness
           houses={houses}
           playerStateRef={playerStateRef}
@@ -143,6 +149,7 @@ export function ChristmasWorld({
           nearRadius={preset.houseRadius}
           nameboardRadius={preset.nameboardRadius}
           nameboardLimit={preset.nameboardLimit}
+          showExtraDetail={quality !== 'low'}
         />
 
         <PlayerAvatar
