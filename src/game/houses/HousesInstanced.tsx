@@ -12,11 +12,10 @@ interface HousesInstancedProps {
   houses: SampleResidentHouse[];
   localResidentId?: string;
   playerStateRef: React.MutableRefObject<PlayerRuntimeState>;
+  nearRadius?: number;
+  nameboardRadius?: number;
+  nameboardLimit?: number;
 }
-
-const NEAR_GLB_RADIUS = 52;
-const HEAVY_GLB_RADIUS = 26;
-const NAMEBOARD_LIMIT = 22;
 
 function NearbyGLBHouse({
   house,
@@ -61,6 +60,9 @@ export function HousesInstanced({
   houses,
   localResidentId,
   playerStateRef,
+  nearRadius = 46,
+  nameboardRadius = 34,
+  nameboardLimit = 16,
 }: HousesInstancedProps) {
   const [nearbyHouseIds, setNearbyHouseIds] = useState<Set<string>>(() => new Set());
   const [nameboardHouseIds, setNameboardHouseIds] = useState<SampleResidentHouse[]>([]);
@@ -76,7 +78,7 @@ export function HousesInstanced({
     const elapsed = state.clock.elapsedTime;
     const dx = p.x - lastCheckPos.current.x;
     const dz = p.z - lastCheckPos.current.z;
-    if (dx * dx + dz * dz < 12 && elapsed - lastCheckPos.current.time < 0.75) {
+    if (dx * dx + dz * dz < 14 && elapsed - lastCheckPos.current.time < 0.85) {
       return;
     }
 
@@ -86,6 +88,8 @@ export function HousesInstanced({
 
     const scored: Array<{ house: SampleResidentHouse; distSq: number }> = [];
     const nextNearby = new Set<string>();
+    const heavyR = Math.min(26, nearRadius - 8);
+    const nameboardRadiusSq = nameboardRadius * nameboardRadius;
 
     for (let i = 0; i < houses.length; i++) {
       const h = houses[i];
@@ -93,18 +97,18 @@ export function HousesInstanced({
       const ddz = h.plot.plotZ - p.z;
       const distSq = ddx * ddx + ddz * ddz;
       const spec = HOUSE_CATALOG[h.plot.houseType];
-      const maxR = spec?.heavyModel ? HEAVY_GLB_RADIUS : NEAR_GLB_RADIUS;
+      const maxR = spec?.heavyModel ? heavyR : nearRadius;
 
       if (distSq <= maxR * maxR) {
         nextNearby.add(h.houseId);
       }
-      if (distSq <= 42 * 42) {
+      if (distSq <= nameboardRadiusSq) {
         scored.push({ house: h, distSq });
       }
     }
 
     scored.sort((a, b) => a.distSq - b.distSq);
-    const topNameboards = scored.slice(0, NAMEBOARD_LIMIT).map((s) => s.house);
+    const topNameboards = scored.slice(0, nameboardLimit).map((s) => s.house);
 
     setNearbyHouseIds((prev) => {
       if (prev.size === nextNearby.size) {
@@ -120,7 +124,15 @@ export function HousesInstanced({
       return nextNearby;
     });
 
-    setNameboardHouseIds(topNameboards);
+    setNameboardHouseIds((prev) => {
+      if (
+        prev.length === topNameboards.length &&
+        prev.every((h, idx) => h.houseId === topNameboards[idx].houseId)
+      ) {
+        return prev;
+      }
+      return topNameboards;
+    });
   });
 
   const nearbyGLBHouses = useMemo(() => {
@@ -351,7 +363,6 @@ export function HousesInstanced({
         key={`wall-${count}`}
         args={[undefined, undefined, count * 5]}
         frustumCulled={false}
-        castShadow
         receiveShadow
       >
         <boxGeometry args={[1, 1, 1]} />
@@ -374,7 +385,6 @@ export function HousesInstanced({
         key={`pillar-${count}`}
         args={[undefined, undefined, count * 6]}
         frustumCulled={false}
-        castShadow
       >
         <boxGeometry args={[0.38, 1.36, 0.38]} />
         <meshStandardMaterial color="#c62828" roughness={0.7} />
@@ -397,7 +407,6 @@ export function HousesInstanced({
         key={`pbody-${count}`}
         args={[undefined, undefined, count]}
         frustumCulled={false}
-        castShadow
         receiveShadow
       >
         <boxGeometry args={[4.6, 2.8, 4.0]} />
@@ -408,7 +417,6 @@ export function HousesInstanced({
         key={`proof-${count}`}
         args={[undefined, undefined, count]}
         frustumCulled={false}
-        castShadow
       >
         <coneGeometry args={[3.7, 2.0, 4]} />
         <meshStandardMaterial roughness={0.75} />

@@ -1,5 +1,5 @@
-import { Suspense, useMemo } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Suspense, useEffect, useMemo } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
 import { CAMERA_CONFIG, QUALITY_PRESETS } from '../../config/gameConfig';
 import type { RemotePlayerRuntime } from '../../features/multiplayer/multiplayerTypes';
 import type { ActiveWorldBike } from '../../features/vehicles/useBikeSystem';
@@ -47,6 +47,15 @@ interface ChristmasWorldProps {
   focusTarget: { x: number; z: number } | null;
   zoom: number;
   onZoomChange: (zoom: number) => void;
+}
+
+function CameraFarSync({ far }: { far: number }) {
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    camera.far = far;
+    camera.updateProjectionMatrix();
+  }, [camera, far]);
+  return null;
 }
 
 /**
@@ -98,14 +107,27 @@ export function ChristmasWorld({
       }}
     >
       <Suspense fallback={null}>
-        <WorldEnvironment />
+        <CameraFarSync far={preset.farClip} />
+        <WorldEnvironment
+          fogNear={preset.fogNear}
+          fogFar={preset.fogFar}
+          starCount={preset.starCount}
+        />
         <WorldLighting shadowsEnabled={preset.shadows} playerStateRef={playerStateRef} />
 
         <ChristmasPlaza />
         <StreetLamps />
         <Decorations />
-        <NatureWilderness houses={houses} playerStateRef={playerStateRef} />
-        <RoamingNPCs />
+        <NatureWilderness
+          houses={houses}
+          playerStateRef={playerStateRef}
+          treeScaleFactor={preset.treeScaleFactor}
+          renderRadius={preset.npcRenderRadius}
+        />
+        <RoamingNPCs
+          playerStateRef={playerStateRef}
+          renderRadius={preset.npcRenderRadius}
+        />
         <StreetBikes
           parkedBikes={parkedBikes}
           ridingBike={ridingBike}
@@ -118,6 +140,9 @@ export function ChristmasWorld({
           houses={houses}
           localResidentId={localResident.residentId}
           playerStateRef={playerStateRef}
+          nearRadius={preset.houseRadius}
+          nameboardRadius={preset.nameboardRadius}
+          nameboardLimit={preset.nameboardLimit}
         />
 
         <PlayerAvatar

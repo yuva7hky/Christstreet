@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGLBAsset } from '../../lib/assetLoader';
+import type { PlayerRuntimeState } from '../../types/game';
 import { getGroundSurfaceAt } from '../physics/ground';
 
 interface WaypointNode {
@@ -135,29 +136,19 @@ function lerpAngle(current: number, target: number, factor: number): number {
   return current + diff * Math.min(1, factor);
 }
 
-function RoamingNpcAgent({
+function RoamingNpcVisual({
   npc,
   index,
+  isWalkingRef,
 }: {
   npc: NpcDefinition;
   index: number;
+  isWalkingRef: React.MutableRefObject<boolean>;
 }) {
-  const { scene, animations } = useGLBAsset(npc.url, npc.height);
-  const rootRef = useRef<THREE.Group>(null);
+  const { scene, animations } = useGLBAsset(npc.url, npc.height, { castShadow: false });
   const animGroupRef = useRef<THREE.Group>(null);
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const walkActionRef = useRef<THREE.AnimationAction | null>(null);
-
-  const initialNode = ROAD_WAYPOINTS[npc.startNode];
-  const agentRef = useRef({
-    x: initialNode.x,
-    y: getGroundSurfaceAt(initialNode.x, initialNode.z).groundY,
-    z: initialNode.z,
-    rotY: 0,
-    prevNode: npc.startNode,
-    targetNode: initialNode.neighbors[0],
-    idleTimer: (index % 4) * 0.85,
-  });
 
   useEffect(() => {
     if (!scene || !npc.rigged) return;
@@ -181,9 +172,74 @@ function RoamingNpcAgent({
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
-    const agent = agentRef.current;
-    const root = rootRef.current;
     const animG = animGroupRef.current;
+    const isWalking = isWalkingRef.current;
+
+    if (npc.rigged && mixerRef.current) {
+      if (walkActionRef.current) {
+        walkActionRef.current.paused = !isWalking;
+      }
+      if (isWalking) {
+        mixerRef.current.update(dt * (npc.speed / 1.7));
+      } else if (animG) {
+        animG.scale.y = 1 + Math.sin(state.clock.elapsedTime * 2.2 + index) * 0.015;
+      }
+    } else if (animG) {
+      const t = state.clock.elapsedTime + index * 1.7;
+      if (isWalking) {
+        animG.position.y = Math.abs(Math.sin(t * 7.5)) * 0.08;
+        animG.rotation.z = Math.sin(t * 7.5) * 0.04;
+      } else {
+        animG.position.y = 0;
+        animG.rotation.z = 0;
+        animG.scale.y = 1 + Math.sin(t * 2.0) * 0.015;
+      }
+    }
+  });
+
+  return (
+    <group ref={animGroupRef}>
+      {scene && <primitive object={scene} />}
+    </group>
+  );
+}
+
+function RoamingNpcAgent({
+  npc,
+  index,
+  playerStateRef,
+  renderRadius,
+}: {
+  npc: NpcDefinition;
+  index: number;
+  playerStateRef: React.MutableRefObject<PlayerRuntimeState>;
+  renderRadius: number;
+}) {
+  const rootRef = useRef<THREE.Group>(null);
+  const isWalkingRef = useRef(false);
+  const [inRange, setInRange] = useState(false);
+
+  const initialNode = ROAD_WAYPOINTS[npc.startNode];
+  const agentRef = useRef({
+    x: initialNode.x,
+    y: getGroundSurfaceAt(initialNode.x, initialNode.z).groundY,
+    z: initialNode.z,
+    rotY: 0,
+    prevNode: npc.startNode,
+    targetNode: initialNode.neighbors[0],
+    idleTimer: (index % 4) * 0.85,
+  });
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const agent = agentRef.current;
+    const p = playerStateRef.current;
+    const distSq = (agent.x - p.x) ** 2 + (agent.z - p.z) ** 2;
+    const shouldRender = distSq <= renderRadius * renderRadius;
+
+    if (shouldRender !== inRange) {
+      setInRange(shouldRender);
+    }
 
     let isWalking = false;
 
@@ -209,38 +265,23 @@ function RoamingNpcAgent({
         const step = Math.min(dist, npc.speed * dt);
         agent.x += (dx / dist) * step;
         agent.z += (dz / dist) * step;
-        const targetYaw = Math.atan2(dx, dz);
-        agent.rotY = lerpAngle(agent.rotY, targetYaw, dt * 6);
+        if (shouldRender) {
+          const targetYaw = Math.atan2(dx, dz);
+          agent.rotY = lerpAngle(agent.rotY, targetYaw, dt * 6);
+        }
       }
     }
+
+    isWalkingRef.current = isWalking;
+
+    if (!shouldRender) return;
 
     const groundY = getGroundSurfaceAt(agent.x, agent.z).groundY;
     agent.y += (groundY - agent.y) * Math.min(1, dt * 16);
 
-    if (root) {
-      root.position.set(agent.x, agent.y, agent.z);
-      root.rotation.y = agent.rotY;
-    }
-
-    if (npc.rigged && mixerRef.current) {
-      if (walkActionRef.current) {
-        walkActionRef.current.paused = !isWalking;
-      }
-      if (isWalking) {
-        mixerRef.current.update(dt * (npc.speed / 1.7));
-      } else if (animG) {
-        animG.scale.y = 1 + Math.sin(state.clock.elapsedTime * 2.2 + index) * 0.015;
-      }
-    } else if (animG) {
-      const t = state.clock.elapsedTime + index * 1.7;
-      if (isWalking) {
-        animG.position.y = Math.abs(Math.sin(t * 7.5)) * 0.08;
-        animG.rotation.z = Math.sin(t * 7.5) * 0.04;
-      } else {
-        animG.position.y = 0;
-        animG.rotation.z = 0;
-        animG.scale.y = 1 + Math.sin(t * 2.0) * 0.015;
-      }
+    if (rootRef.current) {
+      rootRef.current.position.set(agent.x, agent.y, agent.z);
+      rootRef.current.rotation.y = agent.rotY;
     }
   });
 
@@ -251,25 +292,39 @@ function RoamingNpcAgent({
 
   return (
     <group ref={rootRef} position={initialPos}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-        <circleGeometry args={[0.4, 12]} />
-        <meshBasicMaterial color="#0b162c" transparent opacity={0.25} depthWrite={false} />
-      </mesh>
-      <group ref={animGroupRef}>
-        {scene && <primitive object={scene} />}
-      </group>
+      {inRange && (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+            <circleGeometry args={[0.4, 10]} />
+            <meshBasicMaterial color="#0b162c" transparent opacity={0.25} depthWrite={false} />
+          </mesh>
+          <RoamingNpcVisual npc={npc} index={index} isWalkingRef={isWalkingRef} />
+        </>
+      )}
     </group>
   );
 }
 
 /**
- * 30 GTA-style roaming NPCs walking along house street sidewalk platforms, cross-streets, and Plaza.
+ * Proximity-culled GTA-style roaming NPCs walking along house street sidewalks & Plaza.
  */
-export function RoamingNPCs() {
+export function RoamingNPCs({
+  playerStateRef,
+  renderRadius = 56,
+}: {
+  playerStateRef: React.MutableRefObject<PlayerRuntimeState>;
+  renderRadius?: number;
+}) {
   return (
     <group>
       {VILLAGE_NPCS.map((npc, idx) => (
-        <RoamingNpcAgent key={npc.id} npc={npc} index={idx} />
+        <RoamingNpcAgent
+          key={npc.id}
+          npc={npc}
+          index={idx}
+          playerStateRef={playerStateRef}
+          renderRadius={renderRadius}
+        />
       ))}
     </group>
   );

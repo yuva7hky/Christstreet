@@ -102,6 +102,40 @@ function generateAllSnowSpaceTrees(
   return items;
 }
 
+function StaticInstancedNaturePart({
+  geometry,
+  material,
+  matrices,
+  count,
+}: {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material | THREE.Material[];
+  matrices: Float32Array;
+  count: number;
+}) {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const tmp = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) {
+      tmp.fromArray(matrices, i * 16);
+      mesh.setMatrixAt(i, tmp);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [matrices, count]);
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[geometry, material, count]}
+      frustumCulled={false}
+    />
+  );
+}
+
 function InstancedNatureProp({
   url,
   baseHeight,
@@ -139,21 +173,12 @@ function InstancedNatureProp({
   return (
     <group>
       {batches.map((b, idx) => (
-        <instancedMesh
+        <StaticInstancedNaturePart
           key={`nature-${url}-${idx}-${items.length}`}
-          args={[b.part.geometry, b.part.material, items.length]}
-          frustumCulled={false}
-          castShadow
-          receiveShadow
-          ref={(mesh) => {
-            if (!mesh) return;
-            const tmp = new THREE.Matrix4();
-            for (let i = 0; i < items.length; i++) {
-              tmp.fromArray(b.matrices, i * 16);
-              mesh.setMatrixAt(i, tmp);
-            }
-            mesh.instanceMatrix.needsUpdate = true;
-          }}
+          geometry={b.part.geometry}
+          material={b.part.material}
+          matrices={b.matrices}
+          count={items.length}
         />
       ))}
     </group>
@@ -166,33 +191,17 @@ function lerpAngle(current: number, target: number, factor: number): number {
   return current + diff * Math.min(1, factor);
 }
 
-function MeadowWildReindeer({
-  meadow,
-  index,
+function ReindeerGLBVisual({
+  clipNameRef,
 }: {
-  meadow: MeadowBox;
-  index: number;
+  clipNameRef: React.MutableRefObject<string>;
 }) {
-  const { scene, animations } = useGLBAsset('/assets/models/reindeer/reindeer.glb', 1.6);
-  const rootRef = useRef<THREE.Group>(null);
+  const { scene, animations } = useGLBAsset('/assets/models/reindeer/reindeer.glb', 1.6, {
+    castShadow: false,
+  });
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionsRef = useRef<Record<string, THREE.AnimationAction>>({});
   const currentClipRef = useRef<string | null>(null);
-
-  const startX =
-    meadow.minX + 10 + deterministicRand(index * 17 + 1) * (meadow.maxX - meadow.minX - 20);
-  const startZ =
-    meadow.minZ + 10 + deterministicRand(index * 17 + 2) * (meadow.maxZ - meadow.minZ - 20);
-
-  const roamRef = useRef({
-    x: startX,
-    z: startZ,
-    rotY: deterministicRand(index * 17 + 3) * Math.PI * 2,
-    targetX: startX + 14,
-    targetZ: startZ + 12,
-    pauseTimer: (index % 3) * 1.1,
-    seedStep: index * 11 + 5,
-  });
 
   useEffect(() => {
     if (!scene) return;
@@ -216,8 +225,69 @@ function MeadowWildReindeer({
   }, [scene, animations]);
 
   useFrame((_, delta) => {
+    if (!mixerRef.current) return;
+    const dt = Math.min(delta, 0.05);
+    const desired = clipNameRef.current;
+    const targetKey = actionsRef.current[desired] ? desired : 'idle';
+    if (targetKey !== currentClipRef.current) {
+      const next = actionsRef.current[targetKey];
+      const prev = currentClipRef.current ? actionsRef.current[currentClipRef.current] : null;
+      if (next) {
+        next.reset().play();
+        if (prev && prev !== next) prev.crossFadeTo(next, 0.25, true);
+        currentClipRef.current = targetKey;
+      }
+    }
+    mixerRef.current.update(dt);
+  });
+
+  if (!scene) return null;
+  return <primitive object={scene} />;
+}
+
+function MeadowWildReindeer({
+  meadow,
+  index,
+  playerStateRef,
+  renderRadius,
+}: {
+  meadow: MeadowBox;
+  index: number;
+  playerStateRef: React.MutableRefObject<PlayerRuntimeState>;
+  renderRadius: number;
+}) {
+  const [withinRenderRange, setWithinRenderRange] = useState(false);
+  const rootRef = useRef<THREE.Group>(null);
+  const clipNameRef = useRef<string>('idle');
+
+  const startX =
+    meadow.minX + 10 + deterministicRand(index * 17 + 1) * (meadow.maxX - meadow.minX - 20);
+  const startZ =
+    meadow.minZ + 10 + deterministicRand(index * 17 + 2) * (meadow.maxZ - meadow.minZ - 20);
+
+  const roamRef = useRef({
+    x: startX,
+    z: startZ,
+    rotY: deterministicRand(index * 17 + 3) * Math.PI * 2,
+    targetX: startX + 14,
+    targetZ: startZ + 12,
+    pauseTimer: (index % 3) * 1.1,
+    seedStep: index * 11 + 5,
+  });
+
+  useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     const r = roamRef.current;
+    const p = playerStateRef.current;
+
+    const dSq = (p.x - r.x) ** 2 + (p.z - r.z) ** 2;
+    const shouldShow = dSq < renderRadius * renderRadius;
+    if (shouldShow !== withinRenderRange) {
+      setWithinRenderRange(shouldShow);
+    }
+
+    if (!shouldShow) return;
+
     let clipName = 'idle';
 
     if (r.pauseTimer > 0) {
@@ -243,48 +313,51 @@ function MeadowWildReindeer({
       }
     }
 
+    clipNameRef.current = clipName;
+
     if (rootRef.current) {
       rootRef.current.position.set(r.x, 0.02, r.z);
       rootRef.current.rotation.y = r.rotY;
-    }
-
-    if (mixerRef.current) {
-      const targetKey = actionsRef.current[clipName] ? clipName : 'idle';
-      if (targetKey !== currentClipRef.current) {
-        const next = actionsRef.current[targetKey];
-        const prev = currentClipRef.current ? actionsRef.current[currentClipRef.current] : null;
-        if (next) {
-          next.reset().play();
-          if (prev && prev !== next) prev.crossFadeTo(next, 0.25, true);
-          currentClipRef.current = targetKey;
-        }
-      }
-      mixerRef.current.update(dt);
     }
   });
 
   return (
     <group ref={rootRef} position={[startX, 0.02, startZ]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
-        <circleGeometry args={[0.6, 12]} />
-        <meshBasicMaterial color="#0b162c" transparent opacity={0.22} depthWrite={false} />
-      </mesh>
-      {scene && <primitive object={scene} />}
+      {withinRenderRange && (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+            <circleGeometry args={[0.6, 10]} />
+            <meshBasicMaterial color="#0b162c" transparent opacity={0.22} depthWrite={false} />
+          </mesh>
+          <ReindeerGLBVisual clipNameRef={clipNameRef} />
+        </>
+      )}
     </group>
   );
 }
 
+function MammothGLBVisual() {
+  const { scene } = useGLBAsset('/assets/models/nature/mammoth.glb', 3.4, {
+    castShadow: false,
+  });
+  if (!scene) return null;
+  return <primitive object={scene} />;
+}
+
 /**
  * Walking Woolly Mammoth confined strictly inside an outer snow meadow (off roads).
+ * Only loads and renders its GLB when the player is actually near the meadow.
  */
 function MeadowMammoth({
   meadow,
   seed,
   playerStateRef,
+  renderRadius,
 }: {
   meadow: MeadowBox;
   seed: number;
   playerStateRef: React.MutableRefObject<PlayerRuntimeState>;
+  renderRadius: number;
 }) {
   const [withinRenderRange, setWithinRenderRange] = useState(false);
   const rootRef = useRef<THREE.Group>(null);
@@ -305,19 +378,18 @@ function MeadowMammoth({
     s: seed + 10,
   });
 
-  // Load mammoth model once globally; only mount heavy 800k-tri scene when player is within 75 units
-  const { scene } = useGLBAsset('/assets/models/nature/mammoth.glb', 3.4);
-
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     const r = roamRef.current;
     const p = playerStateRef.current;
 
     const dSq = (p.x - r.x) ** 2 + (p.z - r.z) ** 2;
-    const shouldShow = dSq < 75 * 75;
+    const shouldShow = dSq < renderRadius * renderRadius;
     if (shouldShow !== withinRenderRange) {
       setWithinRenderRange(shouldShow);
     }
+
+    if (!shouldShow) return;
 
     let isWalking = false;
     if (r.pauseTimer > 0) {
@@ -361,38 +433,46 @@ function MeadowMammoth({
 
   return (
     <group ref={rootRef} position={[startX, 0.02, startZ]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
-        <circleGeometry args={[1.45, 16]} />
-        <meshBasicMaterial color="#0b162c" transparent opacity={0.26} depthWrite={false} />
-      </mesh>
-      <group ref={animRef}>
-        {withinRenderRange && scene && <primitive object={scene} />}
-      </group>
+      {withinRenderRange && (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+            <circleGeometry args={[1.45, 12]} />
+            <meshBasicMaterial color="#0b162c" transparent opacity={0.26} depthWrite={false} />
+          </mesh>
+          <group ref={animRef}>
+            <MammothGLBVisual />
+          </group>
+        </>
+      )}
     </group>
   );
 }
 
 /**
- * Fills ALL open white snow spaces across the entire open world with all Nature models
- * (`snowy-pine-tree`, `apple-tree`, `baobab-tree`, `christmas-tree`, `tree-stump`)
- * plus meadow-confined walking Reindeer and walking Woolly Mammoths (off roads & houses).
+ * Fills ALL open white snow spaces across the entire open world with Nature models
+ * plus proximity-culled roaming Reindeer and Woolly Mammoths (off roads & houses).
  */
 export function NatureWilderness({
   houses,
   playerStateRef,
+  treeScaleFactor = 1,
+  renderRadius = 56,
 }: {
   houses: SampleResidentHouse[];
   playerStateRef: React.MutableRefObject<PlayerRuntimeState>;
+  treeScaleFactor?: number;
+  renderRadius?: number;
 }) {
   const { pines, apples, baobabs, smallFirs, stumps } = useMemo(() => {
+    const scale = (n: number) => Math.max(12, Math.round(n * treeScaleFactor));
     return {
-      pines: generateAllSnowSpaceTrees(houses, 220, 1000, 0.85, 1.45),
-      apples: generateAllSnowSpaceTrees(houses, 65, 3000, 0.85, 1.2),
-      baobabs: generateAllSnowSpaceTrees(houses, 38, 5000, 0.85, 1.15),
-      smallFirs: generateAllSnowSpaceTrees(houses, 55, 7000, 0.8, 1.25),
-      stumps: generateAllSnowSpaceTrees(houses, 75, 9000, 0.8, 1.35),
+      pines: generateAllSnowSpaceTrees(houses, scale(220), 1000, 0.85, 1.45),
+      apples: generateAllSnowSpaceTrees(houses, scale(65), 3000, 0.85, 1.2),
+      baobabs: generateAllSnowSpaceTrees(houses, scale(38), 5000, 0.85, 1.15),
+      smallFirs: generateAllSnowSpaceTrees(houses, scale(55), 7000, 0.8, 1.25),
+      stumps: generateAllSnowSpaceTrees(houses, scale(75), 9000, 0.8, 1.35),
     };
-  }, [houses]);
+  }, [houses, treeScaleFactor]);
 
   return (
     <group>
@@ -422,12 +502,27 @@ export function NatureWilderness({
         items={stumps}
       />
 
-      {/* 12 Wild Reindeer + 8 Walking Woolly Mammoths across all 8 outer snow meadows */}
+      {/* Proximity-culled Wild Reindeer + Walking Woolly Mammoths across 8 outer snow meadows */}
       {OUTER_MEADOWS.map((m, idx) => (
         <group key={m.id}>
-          <MeadowWildReindeer meadow={m} index={idx * 2} />
-          <MeadowWildReindeer meadow={m} index={idx * 2 + 1} />
-          <MeadowMammoth meadow={m} seed={400 + idx * 37} playerStateRef={playerStateRef} />
+          <MeadowWildReindeer
+            meadow={m}
+            index={idx * 2}
+            playerStateRef={playerStateRef}
+            renderRadius={renderRadius}
+          />
+          <MeadowWildReindeer
+            meadow={m}
+            index={idx * 2 + 1}
+            playerStateRef={playerStateRef}
+            renderRadius={renderRadius}
+          />
+          <MeadowMammoth
+            meadow={m}
+            seed={400 + idx * 37}
+            playerStateRef={playerStateRef}
+            renderRadius={renderRadius + 10}
+          />
         </group>
       ))}
     </group>

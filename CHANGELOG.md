@@ -13,6 +13,10 @@ All notable changes to CHRIST STREET are documented in this file by development 
 - Added top-left GTA-style circular radar Minimap (`src/features/discovery/Minimap.tsx`) next to `PlayerProfileCard`, showing a rotating player directional arrow, roads, nearby houses, remote online players, own home marker, and proximity-scaled / edge-clamped GTA landmark symbols (`PLAZA`, `SANTA`, `SLEIGH`, `CAFE`, `GIFTS`, `RINK`).
 
 ### Fixed
+- **Ultra-Smooth Mobile Performance & 86% 3D Asset Compression:**
+  - Compressed all `64` production `.glb` models in `public/assets/models/` from **215.17 MB down to ~30.1 MB** (`WebP` textures resized to `256px–512px`, polygon simplification via `MeshoptSimplifier` reducing `800k`-tri models like `mammoth.glb`, `realistic-gingerbread-house.glb`, and `mushroom-house.glb` to `9k–12k` tris, plus `Meshopt` quantization/reordering) while keeping all skeletal rigs & animations intact.
+  - Defaulted touch/mobile devices to the tuned `low` preset (`dpr: 1`, `shadows: false`, `antialias: false`, `farClip: 125`, `houseRadius: 34`, `npcRenderRadius: 44`) in `src/config/gameConfig.ts`.
+  - Added proximity-gated GLB loading & animation culling in `RoamingNPCs.tsx`, `NatureWilderness.tsx` (16 wild reindeer + 8 mammoths), `StreetBikes.tsx` (32 parked bikes), and `HousesInstanced.tsx`, removed redundant `castShadow` on thousands of instanced walls/pillars/proxies/trees/lamps, and eliminated per-render `InstancedMesh` matrix re-uploads in `RoadNetwork.tsx`, `StreetLamps.tsx`, and `NatureWilderness.tsx`.
 - Fixed `Modal.tsx` touch/click blocking inside `GameHUD` (`pointer-events-auto` + backdrop/Escape closing) so Village Menu and all modals can be interacted with and closed reliably.
 - Smoothed bike turning rate (`1.45` rad/s mobile, `4.2` lerp PC) with corner speed moderation (`0.72`–`0.74`) and increased UI message contrast.
 

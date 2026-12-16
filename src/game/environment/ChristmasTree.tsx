@@ -13,43 +13,52 @@ interface ChristmasTreeProps {
  * Real 3D GLB Christmas Tree (`Assets/Nature/christmas-tree.glb`) for the giant Central Plaza centerpiece,
  * and `snowy-pine-tree.glb` for standalone plaza pine trees.
  */
-export function ChristmasTree({
-  position = [0, 0, 0],
-  scale = 1,
-  giant = false,
-}: ChristmasTreeProps) {
+function SmallPineTree({
+  position,
+  scale,
+}: {
+  position: [number, number, number];
+  scale: number;
+}) {
+  const { scene: pineScene } = useGLBAsset(
+    '/assets/models/nature/snowy-pine-tree.glb',
+    5.2 * scale
+  );
+
+  return (
+    <group position={position}>
+      {pineScene ? (
+        <primitive object={pineScene} />
+      ) : (
+        <mesh position={[0, 1.5 * scale, 0]}>
+          <coneGeometry args={[1.0 * scale, 3.0 * scale, 7]} />
+          <meshStandardMaterial color="#1b5e20" roughness={0.85} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+function GiantPlazaTree({
+  position,
+  scale,
+}: {
+  position: [number, number, number];
+  scale: number;
+}) {
   const starRef = useRef<THREE.Mesh>(null);
   const { scene: giantTreeScene } = useGLBAsset(
     '/assets/models/nature/christmas-tree.glb',
-    giant ? 9.6 : 0.1
-  );
-  const { scene: pineScene } = useGLBAsset(
-    '/assets/models/nature/snowy-pine-tree.glb',
-    giant ? 0.1 : 5.2 * scale
+    9.6
   );
 
   useFrame((state) => {
-    if (!giant || !starRef.current) return;
+    if (!starRef.current) return;
     const t = state.clock.elapsedTime;
     starRef.current.rotation.y = t * 0.9;
     const s = 1 + Math.sin(t * 3) * 0.08;
     starRef.current.scale.setScalar(s);
   });
-
-  if (!giant) {
-    return (
-      <group position={position}>
-        {pineScene ? (
-          <primitive object={pineScene} />
-        ) : (
-          <mesh position={[0, 1.5 * scale, 0]}>
-            <coneGeometry args={[1.0 * scale, 3.0 * scale, 7]} />
-            <meshStandardMaterial color="#1b5e20" roughness={0.85} />
-          </mesh>
-        )}
-      </group>
-    );
-  }
 
   return (
     <group position={position} scale={scale}>
@@ -82,4 +91,19 @@ export function ChristmasTree({
       </mesh>
     </group>
   );
+}
+
+/**
+ * Real 3D GLB Christmas Tree for the giant Central Plaza centerpiece,
+ * or `snowy-pine-tree.glb` for standalone plaza pine trees (loads only its own single GLB).
+ */
+export function ChristmasTree({
+  position = [0, 0, 0],
+  scale = 1,
+  giant = false,
+}: ChristmasTreeProps) {
+  if (giant) {
+    return <GiantPlazaTree position={position} scale={scale} />;
+  }
+  return <SmallPineTree position={position} scale={scale} />;
 }

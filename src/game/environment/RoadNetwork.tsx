@@ -154,6 +154,41 @@ function buildRoadLayout(): {
   return { segments, intersections };
 }
 
+function StaticInstancedRoadPart({
+  geometry,
+  material,
+  matrices,
+  count,
+}: {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material | THREE.Material[];
+  matrices: Float32Array;
+  count: number;
+}) {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const tmp = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) {
+      tmp.fromArray(matrices, i * 16);
+      mesh.setMatrixAt(i, tmp);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [matrices, count]);
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[geometry, material, count]}
+      frustumCulled={false}
+      receiveShadow
+    />
+  );
+}
+
 /**
  * Instanced 3D GLB road segments (`road-segment-straight.glb`) oriented accurately
  * along East-West (rotY = 0) and North-South (rotY = Math.PI/2) streets, with flush
@@ -226,20 +261,12 @@ export function RoadNetwork() {
       {/* Instanced real 3D road segments */}
       {instancedParts &&
         instancedParts.map((item, idx) => (
-          <instancedMesh
+          <StaticInstancedRoadPart
             key={`road-part-${idx}-${segments.length}`}
-            args={[item.part.geometry, item.part.material, segments.length]}
-            frustumCulled={false}
-            receiveShadow
-            ref={(mesh) => {
-              if (!mesh) return;
-              const tmp = new THREE.Matrix4();
-              for (let i = 0; i < segments.length; i++) {
-                tmp.fromArray(item.matrices, i * 16);
-                mesh.setMatrixAt(i, tmp);
-              }
-              mesh.instanceMatrix.needsUpdate = true;
-            }}
+            geometry={item.part.geometry}
+            material={item.part.material}
+            matrices={item.matrices}
+            count={segments.length}
           />
         ))}
 

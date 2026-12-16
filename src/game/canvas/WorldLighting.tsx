@@ -26,13 +26,13 @@ export function WorldLighting({ shadowsEnabled, playerStateRef }: WorldLightingP
 
   return (
     <>
-      <ambientLight intensity={0.45} color="#9bb8ff" />
-      <hemisphereLight args={['#a9c6ff', '#2a3556', 0.6]} />
+      <ambientLight intensity={shadowsEnabled ? 0.45 : 0.65} color="#a9c4ff" />
+      <hemisphereLight args={['#b3cdff', '#2e3b5e', shadowsEnabled ? 0.6 : 0.78]} />
       <primitive object={targetObjRef.current} />
       <directionalLight
         ref={moonLightRef}
         position={[22, 34, 18]}
-        intensity={1.15}
+        intensity={shadowsEnabled ? 1.15 : 1.05}
         color="#dce8ff"
         castShadow={shadowsEnabled}
         target={targetObjRef.current}
@@ -46,8 +46,10 @@ export function WorldLighting({ shadowsEnabled, playerStateRef }: WorldLightingP
         shadow-camera-bottom={-28}
         shadow-bias={-0.0005}
       />
-      {/* Warm golden fill light over Central Christmas Tree */}
-      <pointLight position={[0, 6.5, 0]} intensity={22} distance={34} decay={1.6} color="#ffcf70" />
+      {/* Warm golden fill light over Central Christmas Tree (skipped on mobile Low preset for single-pass speed) */}
+      {shadowsEnabled && (
+        <pointLight position={[0, 6.5, 0]} intensity={22} distance={34} decay={1.6} color="#ffcf70" />
+      )}
     </>
   );
 }

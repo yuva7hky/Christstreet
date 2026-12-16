@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { extractInstancedParts, useGLBAsset } from '../../lib/assetLoader';
 
@@ -55,6 +55,40 @@ const STREET_LAMPS: ReadonlyArray<LampItem> = [
   { x: 5.4, z: 138, rotY: -Math.PI / 2, kind: 'christmas' },
 ];
 
+function StaticInstancedLampPart({
+  geometry,
+  material,
+  matrices,
+  count,
+}: {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material | THREE.Material[];
+  matrices: Float32Array;
+  count: number;
+}) {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const tmp = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) {
+      tmp.fromArray(matrices, i * 16);
+      mesh.setMatrixAt(i, tmp);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [matrices, count]);
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[geometry, material, count]}
+      frustumCulled={false}
+    />
+  );
+}
+
 function InstancedLampBatch({
   url,
   items,
@@ -89,20 +123,12 @@ function InstancedLampBatch({
   return (
     <group>
       {batches.map((b, idx) => (
-        <instancedMesh
+        <StaticInstancedLampPart
           key={`lamp-${idx}-${items.length}`}
-          args={[b.part.geometry, b.part.material, items.length]}
-          frustumCulled={false}
-          castShadow
-          ref={(mesh) => {
-            if (!mesh) return;
-            const tmp = new THREE.Matrix4();
-            for (let i = 0; i < items.length; i++) {
-              tmp.fromArray(b.matrices, i * 16);
-              mesh.setMatrixAt(i, tmp);
-            }
-            mesh.instanceMatrix.needsUpdate = true;
-          }}
+          geometry={b.part.geometry}
+          material={b.part.material}
+          matrices={b.matrices}
+          count={items.length}
         />
       ))}
     </group>

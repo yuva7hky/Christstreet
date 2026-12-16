@@ -5,7 +5,15 @@ export interface QualityPreset {
   shadows: boolean;
   antialias: boolean;
   snowCount: number;
+  houseRadius: number;
   nameboardRadius: number;
+  nameboardLimit: number;
+  npcRenderRadius: number;
+  treeScaleFactor: number;
+  farClip: number;
+  fogNear: number;
+  fogFar: number;
+  starCount: number;
 }
 
 export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
@@ -13,22 +21,46 @@ export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
     dpr: 1,
     shadows: false,
     antialias: false,
-    snowCount: 240,
-    nameboardRadius: 18,
+    snowCount: 160,
+    houseRadius: 34,
+    nameboardRadius: 24,
+    nameboardLimit: 8,
+    npcRenderRadius: 44,
+    treeScaleFactor: 0.55,
+    farClip: 125,
+    fogNear: 52,
+    fogFar: 118,
+    starCount: 400,
   },
   medium: {
     dpr: [1, 1.5],
     shadows: true,
     antialias: true,
-    snowCount: 550,
-    nameboardRadius: 26,
+    snowCount: 480,
+    houseRadius: 46,
+    nameboardRadius: 34,
+    nameboardLimit: 16,
+    npcRenderRadius: 68,
+    treeScaleFactor: 1,
+    farClip: 195,
+    fogNear: 75,
+    fogFar: 185,
+    starCount: 950,
   },
   high: {
     dpr: [1, 2],
     shadows: true,
     antialias: true,
-    snowCount: 1000,
-    nameboardRadius: 34,
+    snowCount: 900,
+    houseRadius: 56,
+    nameboardRadius: 42,
+    nameboardLimit: 22,
+    npcRenderRadius: 85,
+    treeScaleFactor: 1,
+    farClip: 240,
+    fogNear: 80,
+    fogFar: 215,
+    starCount: 1400,
   },
 };
 
@@ -90,8 +122,7 @@ export const DEFAULT_AVATAR_APPEARANCE: AvatarAppearance = {
 export function detectDefaultQuality(): GraphicsQuality {
   if (typeof window === 'undefined') return 'medium';
   const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  const cores = navigator.hardwareConcurrency ?? 4;
-  if (isTouch && cores <= 4) return 'low';
-  if (isTouch) return 'medium';
+  // Default mobile/touch devices to ultra-smooth Low preset (user can raise anytime in Menu)
+  if (isTouch) return 'low';
   return 'medium';
 }

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { VEHICLE_CATALOG } from '../../data/bikes';
@@ -6,10 +6,13 @@ import type { ActiveWorldBike } from '../../features/vehicles/useBikeSystem';
 import { useGLBAsset } from '../../lib/assetLoader';
 import type { PlayerRuntimeState } from '../../types/game';
 
+const BIKE_RENDER_RADIUS_SQ = 52 * 52;
+
 function ParkedBikeMesh({ bike }: { bike: ActiveWorldBike }) {
   const spec = VEHICLE_CATALOG[bike.kind];
   const { scene } = useGLBAsset(spec.modelUrl, spec.targetHeight, {
     maxFootprintXZ: spec.maxFootprintXZ,
+    castShadow: false,
   });
 
   return (
@@ -63,7 +66,7 @@ interface StreetBikesProps {
 }
 
 /**
- * Renders parked sidewalk bikes and the currently ridden vehicle synced to playerStateRef.
+ * Renders only nearby parked sidewalk bikes (distance-culled) and the currently ridden vehicle.
  */
 export function StreetBikes({
   parkedBikes,
@@ -71,13 +74,56 @@ export function StreetBikes({
   playerStateRef,
   onStepBikes,
 }: StreetBikesProps) {
-  useFrame(() => {
+  const [visibleIds, setVisibleIds] = useState<Set<string>>(() => new Set());
+  const lastCheckRef = useRef({ x: 9999, z: 9999, t: -10 });
+
+  useFrame((state) => {
     onStepBikes();
+
+    const p = playerStateRef.current;
+    const now = state.clock.elapsedTime;
+    const dx = p.x - lastCheckRef.current.x;
+    const dz = p.z - lastCheckRef.current.z;
+    if (dx * dx + dz * dz < 16 && now - lastCheckRef.current.t < 0.75) {
+      return;
+    }
+    lastCheckRef.current.x = p.x;
+    lastCheckRef.current.z = p.z;
+    lastCheckRef.current.t = now;
+
+    const next = new Set<string>();
+    for (let i = 0; i < parkedBikes.length; i++) {
+      const b = parkedBikes[i];
+      const bx = b.x - p.x;
+      const bz = b.z - p.z;
+      if (bx * bx + bz * bz <= BIKE_RENDER_RADIUS_SQ) {
+        next.add(b.instanceId);
+      }
+    }
+
+    setVisibleIds((prev) => {
+      if (prev.size === next.size) {
+        let same = true;
+        for (const id of next) {
+          if (!prev.has(id)) {
+            same = false;
+            break;
+          }
+        }
+        if (same) return prev;
+      }
+      return next;
+    });
   });
+
+  const visibleBikes = useMemo(
+    () => parkedBikes.filter((b) => visibleIds.has(b.instanceId)),
+    [parkedBikes, visibleIds]
+  );
 
   return (
     <group>
-      {parkedBikes.map((bike) => (
+      {visibleBikes.map((bike) => (
         <ParkedBikeMesh key={bike.instanceId} bike={bike} />
       ))}
       {ridingBike && (
