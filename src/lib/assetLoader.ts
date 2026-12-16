@@ -73,8 +73,14 @@ export function loadGLBAsset(
               const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
               for (const mat of mats) {
                 const std = mat as THREE.MeshStandardMaterial;
-                if (std && std.map) {
-                  std.map.anisotropy = 1;
+                if (std) {
+                  if (std.map) {
+                    std.map.anisotropy = 1;
+                  }
+                  // Prevent dark black PBR reflections in scenes without an IBL environment map
+                  if (typeof std.metalness === 'number' && std.metalness > 0.15) {
+                    std.metalness = 0.15;
+                  }
                 }
               }
             });

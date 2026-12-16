@@ -178,9 +178,11 @@ export function App() {
     cameraBasisRef,
     joystickRef,
     bikeSteerRef,
+    autoRun,
     stepFrame,
     triggerJump,
-    setTouchSprint,
+    toggleAutoRun,
+    stopAutoRun,
     triggerEmote,
     teleportToSpawn,
   } = usePlayerMovement({
@@ -487,8 +489,10 @@ export function App() {
         ) : (
           <MobileJoystick
             joystickRef={joystickRef}
+            autoRun={autoRun}
+            onToggleAutoRun={toggleAutoRun}
+            onStopAutoRun={stopAutoRun}
             onJump={triggerJump}
-            onSprintChange={setTouchSprint}
             onWave={() => triggerEmote('wave')}
             onDance={() => triggerEmote('dance')}
           />

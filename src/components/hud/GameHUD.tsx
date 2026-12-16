@@ -96,10 +96,16 @@ export function GameHUD({
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-4">
-      {/* Top Bar */}
+    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-2 sm:p-3.5">
+      {/* Top Bar: Corner Minimap + Compact Profile Pill on Left, Online & Controls on Right */}
       <div className="flex items-start justify-between gap-2">
-        <div className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
+        <div className="flex items-start gap-1.5 sm:gap-2">
+          <Minimap
+            playerStateRef={playerStateRef}
+            remoteMapRef={remoteMapRef}
+            houses={houses}
+            localResident={localResident}
+          />
           <PlayerProfileCard
             username={username}
             plotId={plotId}
@@ -109,12 +115,6 @@ export function GameHUD({
             onFocusPlaza={() => onFocusLocation(0, 0, 'Central Christmas Plaza')}
             isFocusingLandmark={Boolean(focusLabel)}
             onReturnCameraToPlayer={onResetCamera}
-          />
-          <Minimap
-            playerStateRef={playerStateRef}
-            remoteMapRef={remoteMapRef}
-            houses={houses}
-            localResident={localResident}
           />
         </div>
 

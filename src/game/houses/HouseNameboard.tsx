@@ -9,7 +9,7 @@ interface HouseNameboardProps {
 }
 
 const signboardTextureCache = new Map<string, THREE.CanvasTexture>();
-const MAX_CACHED_BOARDS = 48;
+const MAX_CACHED_BOARDS = 64;
 
 function getSignboardTexture(username: string, plotId: string): THREE.CanvasTexture {
   const key = `${username}|${plotId}`;
@@ -26,29 +26,29 @@ function getSignboardTexture(username: string, plotId: string): THREE.CanvasText
 
   const canvas = document.createElement('canvas');
   canvas.width = 512;
-  canvas.height = 144;
+  canvas.height = 160;
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    ctx.fillStyle = '#111d33';
-    ctx.fillRect(0, 0, 512, 144);
+    ctx.fillStyle = '#0c182e';
+    ctx.fillRect(0, 0, 512, 160);
 
-    ctx.strokeStyle = 'rgba(255, 213, 79, 0.5)';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(6, 6, 500, 132);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 7;
+    ctx.strokeRect(5, 5, 502, 150);
 
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
     const label = `@${username}`;
-    const fontSize = label.length > 18 ? 38 : label.length > 13 ? 44 : 50;
-    ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
-    ctx.fillText(label, 256, 54, 472);
+    const fontSize = label.length > 18 ? 42 : label.length > 13 ? 48 : 54;
+    ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(label, 256, 60, 476);
 
-    ctx.fillStyle = '#ffd54f';
-    ctx.font = '700 34px system-ui, -apple-system, sans-serif';
-    ctx.fillText(plotId, 256, 106, 440);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '800 38px system-ui, -apple-system, sans-serif';
+    ctx.fillText(plotId, 256, 118, 440);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -64,8 +64,8 @@ function getSignboardTexture(username: string, plotId: string): THREE.CanvasText
 }
 
 /**
- * Lightweight cached CanvasTexture signboard beside each nearby house gate
- * (zero Troika SDF WebWorker overhead when walking down streets).
+ * Crisp cached CanvasTexture signboard beside each nearby house gate
+ * (high contrast for mobile & desktop without Troika WebWorker overhead).
  */
 export function HouseNameboard({ username, plotId, accentColor }: HouseNameboardProps) {
   const zPos = WORLD_CONFIG.compoundHalfSize + 0.35;
@@ -73,12 +73,12 @@ export function HouseNameboard({ username, plotId, accentColor }: HouseNameboard
 
   return (
     <group position={[-2.1, 0, zPos]}>
-      <mesh position={[0, 1.38, 0.04]}>
-        <boxGeometry args={[2.35, 0.72, 0.12]} />
-        <meshStandardMaterial color={accentColor} roughness={0.65} />
+      <mesh position={[0, 1.5, 0.04]}>
+        <boxGeometry args={[2.68, 0.88, 0.14]} />
+        <meshStandardMaterial color={accentColor} roughness={0.6} />
       </mesh>
-      <mesh position={[0, 1.38, 0.11]}>
-        <planeGeometry args={[2.16, 0.58]} />
+      <mesh position={[0, 1.5, 0.12]}>
+        <planeGeometry args={[2.48, 0.74]} />
         <meshBasicMaterial map={texture} toneMapped={false} />
       </mesh>
     </group>

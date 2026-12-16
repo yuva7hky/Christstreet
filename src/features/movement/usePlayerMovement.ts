@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildWorldColliders } from '../../game/physics/collision';
 import {
   DEFAULT_ISOMETRIC_BASIS,
@@ -51,7 +51,8 @@ export function usePlayerMovement({
     left: false,
     right: false,
   });
-  const touchSprintRef = useRef(false);
+  const [autoRun, setAutoRun] = useState(false);
+  const autoRunRef = useRef(false);
   const touchJumpQueuedRef = useRef(false);
 
   const colliders = useMemo(() => buildWorldColliders(houses), [houses]);
@@ -64,8 +65,17 @@ export function usePlayerMovement({
     touchJumpQueuedRef.current = true;
   }, []);
 
-  const setTouchSprint = useCallback((sprinting: boolean) => {
-    touchSprintRef.current = sprinting;
+  const toggleAutoRun = useCallback(() => {
+    const next = !autoRunRef.current;
+    autoRunRef.current = next;
+    setAutoRun(next);
+  }, []);
+
+  const stopAutoRun = useCallback(() => {
+    if (autoRunRef.current) {
+      autoRunRef.current = false;
+      setAutoRun(false);
+    }
   }, []);
 
   const triggerEmote = useCallback((emote: 'wave' | 'dance' | 'sit') => {
@@ -94,9 +104,21 @@ export function usePlayerMovement({
 
       const kbX = (k.right ? 1 : 0) - (k.left ? 1 : 0);
       const kbY = (k.up ? 1 : 0) - (k.down ? 1 : 0);
+      const isRiding = (ridingSpeedRef?.current ?? null) !== null;
 
-      const moveX = Math.abs(j.x) > 0.05 ? j.x : kbX;
-      const moveY = Math.abs(j.y) > 0.05 ? j.y : kbY;
+      // Cancel Free-Fire Auto-Run immediately if player uses joystick, keyboard, or mounts a bike
+      if (
+        autoRunRef.current &&
+        (isRiding || Math.abs(j.x) > 0.08 || Math.abs(j.y) > 0.08 || kbX !== 0 || kbY !== 0)
+      ) {
+        autoRunRef.current = false;
+        setAutoRun(false);
+      }
+
+      const rawMoveX = Math.abs(j.x) > 0.05 ? j.x : kbX;
+      const rawMoveY = Math.abs(j.y) > 0.05 ? j.y : kbY;
+      const moveX = autoRunRef.current ? 0 : rawMoveX;
+      const moveY = autoRunRef.current ? 1 : rawMoveY;
       const jumpPressed = k.jump || touchJumpQueuedRef.current;
       touchJumpQueuedRef.current = false;
 
@@ -105,7 +127,7 @@ export function usePlayerMovement({
         {
           moveX,
           moveY,
-          sprint: k.sprint || touchSprintRef.current,
+          sprint: k.sprint || autoRunRef.current,
           jumpPressed,
           cameraBasis: cameraBasisRef.current,
           ridingSpeed: ridingSpeedRef?.current ?? null,
@@ -123,9 +145,11 @@ export function usePlayerMovement({
     cameraBasisRef,
     joystickRef,
     bikeSteerRef,
+    autoRun,
     stepFrame,
     triggerJump,
-    setTouchSprint,
+    toggleAutoRun,
+    stopAutoRun,
     triggerEmote,
     teleportToSpawn,
   };

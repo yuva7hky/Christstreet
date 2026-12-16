@@ -18,18 +18,18 @@ export interface QualityPreset {
 
 export const QUALITY_PRESETS: Record<GraphicsQuality, QualityPreset> = {
   low: {
-    dpr: 1,
+    dpr: 1.15,
     shadows: false,
     antialias: false,
     snowCount: 130,
-    houseRadius: 34,
-    nameboardRadius: 28,
-    nameboardLimit: 10,
+    houseRadius: 36,
+    nameboardRadius: 32,
+    nameboardLimit: 12,
     npcRenderRadius: 44,
     treeScaleFactor: 0.45,
-    farClip: 120,
-    fogNear: 52,
-    fogFar: 114,
+    farClip: 125,
+    fogNear: 55,
+    fogFar: 118,
     starCount: 300,
   },
   medium: {

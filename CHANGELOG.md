@@ -13,6 +13,12 @@ All notable changes to CHRIST STREET are documented in this file by development 
 - Added top-left GTA-style circular radar Minimap (`src/features/discovery/Minimap.tsx`) next to `PlayerProfileCard`, showing a rotating player directional arrow, roads, nearby houses, remote online players, own home marker, and proximity-scaled / edge-clamped GTA landmark symbols (`PLAZA`, `SANTA`, `SLEIGH`, `CAFE`, `GIFTS`, `RINK`).
 
 ### Fixed
+- **Mid-Quality GLB Color Recovery, Free-Fire Controls Layout & Top-Left Corner HUD:**
+  - Rebuilt all `64` production `.glb` assets from originals (`215.17 MB → 48.68 MB`) using `1024px` WebP `baseColor` textures and lossless PNG PBR maps (`normal` / `metallicRoughness`) + clamped `std.metalness <= 0.15` in `assetLoader.ts` and warmer `WorldLighting.tsx`, restoring rich warm gingerbread house colors and full original character fidelity.
+  - Enlarged `HouseNameboard.tsx` to `2.68×0.88` with crisp `512×160` high-contrast `@username` + `plotId` text and tuned mobile default `low` preset (`dpr: 1.15`, `houseRadius: 36`, `nameboardRadius: 32`, `nameboardLimit: 12`).
+  - Added Free Fire Auto-Run toggle (`toggleAutoRun` / `stopAutoRun` in `usePlayerMovement.ts` & `MobileJoystick.tsx`) above-left of the joystick — runs continuously in the camera's facing direction (turning live with camera swipe) and cancels immediately when tapping Run again or touching the joystick; moved `Jump`, `Dance`, and `Wave` to an ergonomic right-side Free Fire arc.
+  - Elevated and enlarged `MobileBikeControls.tsx` (`bottom-10`, `h-16`) for easier thumb reach while riding vehicles.
+  - Moved the compact circular Radar `Minimap.tsx` (`74px` mobile / `96px` desktop) directly into the top-left corner beside a shrunk `PlayerProfileCard.tsx` (`Outfit`, `Home`, `Plaza`) so gameplay view remains unobstructed.
 - **Visual Polish, Camera Behavior, Bike Handlebar Pose & Responsive Mobile Modals:**
   - Fixed missing compound perimeter walls in `Low` quality mode (`HousesInstanced.tsx` independent `wallRef`/`wallSnowRef` matrix uploads), upgraded `HouseNameboard.tsx` cached canvases to sharp `512×144` (`anisotropy: 4`), and raised mobile Low defaults (`dpr: 1`, `houseRadius: 34`, `nameboardRadius: 28`, `nameboardLimit: 10`).
   - Kept Bird's-Eye + 360° Free-Look camera active when approaching objects/buildings in `CameraController.ts`, reserving automatic 3rd-Person Chase Camera exclusively for riding bikes/vehicles.

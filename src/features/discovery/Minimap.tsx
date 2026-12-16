@@ -445,9 +445,9 @@ export function Minimap({
       <div className="relative flex items-center justify-center rounded-full bg-slate-950/85 p-0.5 shadow-xl ring-1 ring-white/15 md:backdrop-blur-md">
         <canvas
           ref={canvasRef}
-          className="block h-[82px] w-[82px] rounded-full sm:h-[112px] sm:w-[112px]"
+          className="block h-[74px] w-[74px] rounded-full sm:h-[96px] sm:w-[96px]"
         />
-        <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-full border border-white/25 bg-slate-950/95 px-1.5 py-px text-[9px] font-bold tracking-wider text-amber-300 shadow">
+        <span className="absolute -top-1 left-1/2 -translate-x-1/2 rounded-full border border-white/25 bg-slate-950/95 px-1 py-px text-[8px] font-bold tracking-wider text-amber-300 shadow">
           N
         </span>
       </div>

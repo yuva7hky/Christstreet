@@ -26,13 +26,13 @@ export function WorldLighting({ shadowsEnabled, playerStateRef }: WorldLightingP
 
   return (
     <>
-      <ambientLight intensity={shadowsEnabled ? 0.45 : 0.65} color="#a9c4ff" />
-      <hemisphereLight args={['#b3cdff', '#2e3b5e', shadowsEnabled ? 0.6 : 0.78]} />
+      <ambientLight intensity={shadowsEnabled ? 0.58 : 0.78} color="#b8ceff" />
+      <hemisphereLight args={['#c2d8ff', '#3a4a70', shadowsEnabled ? 0.72 : 0.88]} />
       <primitive object={targetObjRef.current} />
       <directionalLight
         ref={moonLightRef}
         position={[22, 34, 18]}
-        intensity={shadowsEnabled ? 1.15 : 1.05}
+        intensity={shadowsEnabled ? 1.25 : 1.18}
         color="#dce8ff"
         castShadow={shadowsEnabled}
         target={targetObjRef.current}

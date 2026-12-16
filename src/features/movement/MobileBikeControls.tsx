@@ -5,8 +5,8 @@ interface MobileBikeControlsProps {
 }
 
 /**
- * Dedicated mobile touch controls when riding a bike/vehicle:
- * Left / Right steering on bottom-left and Forward / Backward throttle on bottom-right.
+ * Ergonomic mobile touch controls when riding a bike/vehicle:
+ * Elevated above the bottom screen bezel (`bottom-10`) and enlarged for comfortable thumb control.
  */
 export function MobileBikeControls({ bikeSteerRef }: MobileBikeControlsProps) {
   const bindHold = (key: keyof BikeSteerInput) => ({
@@ -27,13 +27,13 @@ export function MobileBikeControls({ bikeSteerRef }: MobileBikeControlsProps) {
 
   return (
     <>
-      {/* Steering: Left & Right (Bottom-Left) */}
-      <div className="pointer-events-auto fixed bottom-5 left-4 z-30 flex items-center gap-2.5">
+      {/* Steering: Left & Right (Elevated Bottom-Left) */}
+      <div className="pointer-events-auto fixed bottom-10 left-5 z-30 flex items-center gap-3">
         <button
           type="button"
           aria-label="Steer Left"
           {...bindHold('left')}
-          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-white/30 bg-[#081227]/90 text-lg font-bold text-white shadow-lg md:backdrop-blur-md active:scale-95 active:border-amber-300"
+          className="flex h-16 w-16 touch-none items-center justify-center rounded-2xl border-2 border-white/35 bg-[#081227]/90 text-xl font-bold text-white shadow-xl active:scale-95 active:border-amber-300 md:backdrop-blur-md"
         >
           ◀
         </button>
@@ -41,19 +41,19 @@ export function MobileBikeControls({ bikeSteerRef }: MobileBikeControlsProps) {
           type="button"
           aria-label="Steer Right"
           {...bindHold('right')}
-          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-white/30 bg-[#081227]/90 text-lg font-bold text-white shadow-lg md:backdrop-blur-md active:scale-95 active:border-amber-300"
+          className="flex h-16 w-16 touch-none items-center justify-center rounded-2xl border-2 border-white/35 bg-[#081227]/90 text-xl font-bold text-white shadow-xl active:scale-95 active:border-amber-300 md:backdrop-blur-md"
         >
           ▶
         </button>
       </div>
 
-      {/* Throttle: Backward & Forward (Bottom-Right) */}
-      <div className="pointer-events-auto fixed bottom-5 right-4 z-30 flex items-center gap-2.5">
+      {/* Throttle: Backward & Forward (Elevated Bottom-Right) */}
+      <div className="pointer-events-auto fixed bottom-10 right-5 z-30 flex items-center gap-3">
         <button
           type="button"
           aria-label="Backward"
           {...bindHold('backward')}
-          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-white/30 bg-[#081227]/90 text-[11px] font-bold text-slate-100 shadow-lg md:backdrop-blur-md active:scale-95 active:border-amber-300"
+          className="flex h-16 w-[74px] touch-none items-center justify-center rounded-2xl border-2 border-white/35 bg-[#081227]/90 text-xs font-extrabold text-slate-100 shadow-xl active:scale-95 active:border-amber-300 md:backdrop-blur-md"
         >
           ▼ BACK
         </button>
@@ -61,7 +61,7 @@ export function MobileBikeControls({ bikeSteerRef }: MobileBikeControlsProps) {
           type="button"
           aria-label="Forward"
           {...bindHold('forward')}
-          className="flex h-14 w-14 touch-none items-center justify-center rounded-2xl border-2 border-emerald-300/70 bg-emerald-600/95 text-[11px] font-bold text-white shadow-lg md:backdrop-blur-md active:scale-95"
+          className="flex h-16 w-[74px] touch-none items-center justify-center rounded-2xl border-2 border-emerald-300/80 bg-emerald-600/95 text-xs font-extrabold text-white shadow-xl active:scale-95 md:backdrop-blur-md"
         >
           ▲ GO
         </button>
