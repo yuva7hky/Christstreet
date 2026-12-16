@@ -5,6 +5,7 @@ import {
   VEHICLE_CATALOG,
   type VehicleKind,
 } from '../../data/bikes';
+import type { RemotePlayerRuntime } from '../multiplayer/multiplayerTypes';
 import { getGroundSurfaceAt } from '../../game/physics/ground';
 import type { PlayerRuntimeState } from '../../types/game';
 
@@ -21,7 +22,14 @@ export interface ActiveWorldBike {
   abandoned: boolean;
 }
 
+export interface NearbyDriver {
+  residentId: string;
+  username: string;
+  vehicleKind: VehicleKind;
+}
+
 const MOUNT_RADIUS = 2.8;
+const PASSENGER_RADIUS = 4.2;
 const ORIGIN_RESPAWN_DISTANCE = 22;
 const ABANDON_VANISH_DISTANCE = 32;
 
@@ -39,16 +47,18 @@ function createInitialParkedBikes(): ActiveWorldBike[] {
 }
 
 /**
- * Manages sidewalk bike spawning, mounting/dismounting, origin respawn after riding away,
- * and automatic vanishing of abandoned bikes left along roads.
+ * Manages sidewalk bike spawning, mounting/dismounting, back-seat pillion riding behind
+ * other online players, origin respawn after riding away, and vanishing of abandoned bikes.
  */
 export function useBikeSystem({
   playerStateRef,
   ridingSpeedRef: externalRidingSpeedRef,
+  remoteMapRef,
   disabled = false,
 }: {
   playerStateRef: React.MutableRefObject<PlayerRuntimeState>;
   ridingSpeedRef?: React.MutableRefObject<number | null>;
+  remoteMapRef?: React.MutableRefObject<Map<string, RemotePlayerRuntime>>;
   disabled?: boolean;
 }) {
   const [parkedBikes, setParkedBikes] = useState<ActiveWorldBike[]>(() =>
@@ -56,6 +66,8 @@ export function useBikeSystem({
   );
   const [ridingBike, setRidingBike] = useState<ActiveWorldBike | null>(null);
   const [nearbyBike, setNearbyBike] = useState<ActiveWorldBike | null>(null);
+  const [nearbyDriver, setNearbyDriver] = useState<NearbyDriver | null>(null);
+  const [passengerDriver, setPassengerDriver] = useState<NearbyDriver | null>(null);
 
   const parkedBikesRef = useRef<ActiveWorldBike[]>(parkedBikes);
   parkedBikesRef.current = parkedBikes;
@@ -63,22 +75,80 @@ export function useBikeSystem({
   const ridingBikeRef = useRef<ActiveWorldBike | null>(ridingBike);
   ridingBikeRef.current = ridingBike;
 
+  const passengerDriverRef = useRef<NearbyDriver | null>(passengerDriver);
+  passengerDriverRef.current = passengerDriver;
+
   const internalRidingSpeedRef = useRef<number | null>(null);
   const ridingSpeedRef = externalRidingSpeedRef ?? internalRidingSpeedRef;
   const riderOffsetYRef = useRef<number>(0);
 
-  // Origin sidewalk spot awaiting respawn until player rides > ORIGIN_RESPAWN_DISTANCE away
   const pendingRespawnsRef = useRef<Set<string>>(new Set());
   const spawnCounterRef = useRef<number>(1);
   const lastNearbyIdRef = useRef<string | null>(null);
+  const lastDriverIdRef = useRef<string | null>(null);
+
+  const exitPassengerSeat = useCallback(() => {
+    const p = playerStateRef.current;
+    const stepRightX = Math.cos(p.rotY) * 1.05;
+    const stepRightZ = -Math.sin(p.rotY) * 1.05;
+    p.x += stepRightX;
+    p.z += stepRightZ;
+    p.y = getGroundSurfaceAt(p.x, p.z).groundY;
+    p.anim = 'idle';
+    riderOffsetYRef.current = 0;
+    passengerDriverRef.current = null;
+    setPassengerDriver(null);
+  }, [playerStateRef]);
+
+  const togglePassengerRide = useCallback(() => {
+    if (disabled) return false;
+    if (passengerDriverRef.current) {
+      exitPassengerSeat();
+      return true;
+    }
+    if (ridingBikeRef.current || !remoteMapRef) return false;
+
+    const p = playerStateRef.current;
+    let closest: NearbyDriver | null = null;
+    let bestDistSq = PASSENGER_RADIUS * PASSENGER_RADIUS;
+
+    for (const remote of remoteMapRef.current.values()) {
+      if (!remote.vehicleKind) continue;
+      const dx = remote.currentX - p.x;
+      const dz = remote.currentZ - p.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq <= bestDistSq) {
+        bestDistSq = dSq;
+        closest = {
+          residentId: remote.residentId,
+          username: remote.username,
+          vehicleKind: remote.vehicleKind,
+        };
+      }
+    }
+
+    if (!closest) return false;
+
+    const spec = VEHICLE_CATALOG[closest.vehicleKind];
+    riderOffsetYRef.current = spec.passengerOffsetY;
+    p.anim = 'sit';
+    passengerDriverRef.current = closest;
+    setPassengerDriver(closest);
+    setNearbyDriver(null);
+    lastDriverIdRef.current = null;
+    return true;
+  }, [disabled, exitPassengerSeat, playerStateRef, remoteMapRef]);
 
   const toggleMountOrDismount = useCallback(() => {
     if (disabled) return false;
+    if (passengerDriverRef.current) {
+      exitPassengerSeat();
+      return true;
+    }
 
     const currentRide = ridingBikeRef.current;
     const p = playerStateRef.current;
 
-    // 1. Dismount currently ridden bike right where player is
     if (currentRide) {
       const parked: ActiveWorldBike = {
         ...currentRide,
@@ -96,7 +166,6 @@ export function useBikeSystem({
       return true;
     }
 
-    // 2. Otherwise mount nearest parked bike within MOUNT_RADIUS
     let closest: ActiveWorldBike | null = null;
     let bestDistSq = MOUNT_RADIUS * MOUNT_RADIUS;
 
@@ -122,7 +191,9 @@ export function useBikeSystem({
     );
     setRidingBike(closest);
     setNearbyBike(null);
+    setNearbyDriver(null);
     lastNearbyIdRef.current = null;
+    lastDriverIdRef.current = null;
 
     p.x = closest.x;
     p.z = closest.z;
@@ -131,13 +202,43 @@ export function useBikeSystem({
     ridingSpeedRef.current = spec.rideSpeed;
     riderOffsetYRef.current = spec.riderOffsetY;
     return true;
-  }, [disabled, playerStateRef]);
+  }, [disabled, exitPassengerSeat, playerStateRef, ridingSpeedRef]);
 
-  // Frame-synced tick (called from R3F scene) for nearby prompt, origin respawn, & abandon vanish
+  // Frame-synced tick for nearby prompts, back-seat following, origin respawn, & abandon vanish
   const stepBikeSystem = useCallback(() => {
     const p = playerStateRef.current;
 
-    // 1. Respawn origin sidewalk spots once player rides > 22 units away from that spot
+    // 0. If seated on another player's bike back seat, follow driver smoothly every frame
+    const activeDriver = passengerDriverRef.current;
+    if (activeDriver) {
+      const remoteDriver = remoteMapRef?.current.get(activeDriver.residentId);
+      if (!remoteDriver || !remoteDriver.vehicleKind) {
+        exitPassengerSeat();
+        return;
+      }
+      const spec = VEHICLE_CATALOG[remoteDriver.vehicleKind];
+      const backDist = Math.abs(spec.passengerOffsetZ);
+      p.x = remoteDriver.currentX - Math.sin(remoteDriver.currentRotY) * backDist;
+      p.z = remoteDriver.currentZ - Math.cos(remoteDriver.currentRotY) * backDist;
+      p.y = remoteDriver.currentY;
+      p.rotY = remoteDriver.currentRotY;
+      p.vx = 0;
+      p.vy = 0;
+      p.vz = 0;
+      p.anim = 'sit';
+      riderOffsetYRef.current = spec.passengerOffsetY;
+      if (remoteDriver.vehicleKind !== activeDriver.vehicleKind) {
+        const updated: NearbyDriver = {
+          ...activeDriver,
+          vehicleKind: remoteDriver.vehicleKind,
+        };
+        passengerDriverRef.current = updated;
+        setPassengerDriver(updated);
+      }
+      return;
+    }
+
+    // 1. Respawn origin sidewalk spots once player rides > 22 units away
     if (pendingRespawnsRef.current.size > 0) {
       const readySpots: string[] = [];
       for (const spotId of pendingRespawnsRef.current) {
@@ -172,7 +273,7 @@ export function useBikeSystem({
       }
     }
 
-    // 2. Despawn abandoned bikes once player walks > 32 units away from them
+    // 2. Despawn abandoned bikes once player walks > 32 units away
     const toRemove = new Set<string>();
     for (const bike of parkedBikesRef.current) {
       if (!bike.abandoned) continue;
@@ -185,11 +286,15 @@ export function useBikeSystem({
       setParkedBikes((prev) => prev.filter((b) => !toRemove.has(b.instanceId)));
     }
 
-    // 3. Detect nearest parked bike for HUD prompt when on foot
+    // 3. Detect nearest parked bike or riding driver when on foot
     if (ridingBikeRef.current) {
       if (lastNearbyIdRef.current !== null) {
         lastNearbyIdRef.current = null;
         setNearbyBike(null);
+      }
+      if (lastDriverIdRef.current !== null) {
+        lastDriverIdRef.current = null;
+        setNearbyDriver(null);
       }
       return;
     }
@@ -210,9 +315,31 @@ export function useBikeSystem({
       lastNearbyIdRef.current = nextId;
       setNearbyBike(closest);
     }
-  }, [playerStateRef]);
 
-  // Press E (or R) to mount nearby bike or dismount currently ridden bike
+    let closestDriver: NearbyDriver | null = null;
+    if (remoteMapRef) {
+      let bestDriverDistSq = PASSENGER_RADIUS * PASSENGER_RADIUS;
+      for (const remote of remoteMapRef.current.values()) {
+        if (!remote.vehicleKind) continue;
+        const dSq = (remote.currentX - p.x) ** 2 + (remote.currentZ - p.z) ** 2;
+        if (dSq <= bestDriverDistSq) {
+          bestDriverDistSq = dSq;
+          closestDriver = {
+            residentId: remote.residentId,
+            username: remote.username,
+            vehicleKind: remote.vehicleKind,
+          };
+        }
+      }
+    }
+
+    const nextDriverId = closestDriver?.residentId ?? null;
+    if (nextDriverId !== lastDriverIdRef.current) {
+      lastDriverIdRef.current = nextDriverId;
+      setNearbyDriver(closestDriver);
+    }
+  }, [exitPassengerSeat, playerStateRef, remoteMapRef]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
@@ -228,20 +355,25 @@ export function useBikeSystem({
       if (e.code === 'KeyE') {
         if (ridingBikeRef.current || lastNearbyIdRef.current) {
           toggleMountOrDismount();
+        } else if (passengerDriverRef.current || lastDriverIdRef.current) {
+          togglePassengerRide();
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toggleMountOrDismount]);
+  }, [toggleMountOrDismount, togglePassengerRide]);
 
   return {
     parkedBikes,
     ridingBike,
     nearbyBike,
+    nearbyDriver,
+    passengerDriver,
     ridingSpeedRef,
     riderOffsetYRef,
     stepBikeSystem,
     toggleMountOrDismount,
+    togglePassengerRide,
   };
 }

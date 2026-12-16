@@ -10,6 +10,7 @@ interface UsePlayerBroadcastOptions {
   username: string;
   outfitId: string;
   vehicleKind: VehicleKind | null;
+  passengerOf: string | null;
   playerStateRef: React.MutableRefObject<PlayerRuntimeState>;
   enabled: boolean;
 }
@@ -26,6 +27,7 @@ export function usePlayerBroadcast({
   username,
   outfitId,
   vehicleKind,
+  passengerOf,
   playerStateRef,
   enabled,
 }: UsePlayerBroadcastOptions): void {
@@ -37,6 +39,7 @@ export function usePlayerBroadcast({
     anim: string;
     outfitId: string;
     vehicleKind: VehicleKind | null;
+    passengerOf: string | null;
     ts: number;
   } | null>(null);
 
@@ -57,6 +60,7 @@ export function usePlayerBroadcast({
         p.anim !== prev.anim ||
         outfitId !== prev.outfitId ||
         vehicleKind !== prev.vehicleKind ||
+        passengerOf !== prev.passengerOf ||
         now - prev.ts > 4000;
 
       if (!movedEnough) return;
@@ -71,6 +75,7 @@ export function usePlayerBroadcast({
         rotY: Number(p.rotY.toFixed(3)),
         anim: p.anim,
         vehicleKind,
+        passengerOf,
         ts: now,
       };
 
@@ -82,6 +87,7 @@ export function usePlayerBroadcast({
         anim: payload.anim,
         outfitId: payload.outfitId,
         vehicleKind: payload.vehicleKind,
+        passengerOf: payload.passengerOf ?? null,
         ts: now,
       };
 
@@ -97,5 +103,5 @@ export function usePlayerBroadcast({
     return () => {
       window.clearInterval(timer);
     };
-  }, [channel, enabled, residentId, username, outfitId, vehicleKind, playerStateRef]);
+  }, [channel, enabled, residentId, username, outfitId, vehicleKind, passengerOf, playerStateRef]);
 }

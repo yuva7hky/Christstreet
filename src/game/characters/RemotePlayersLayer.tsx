@@ -5,7 +5,7 @@ import { DEFAULT_AVATAR_APPEARANCE } from '../../config/gameConfig';
 import { VEHICLE_CATALOG, type VehicleKind } from '../../data/bikes';
 import type { RemotePlayerRuntime } from '../../features/multiplayer/multiplayerTypes';
 import { useGLBAsset } from '../../lib/assetLoader';
-import type { AvatarAnimationState } from '../../types/game';
+import type { AvatarAnimationState, PlayerRuntimeState } from '../../types/game';
 import { AvatarModel } from './AvatarModel';
 import { PlayerNameTag } from './PlayerNameTag';
 
@@ -31,9 +31,15 @@ function RemoteBikeMesh({ kind }: { kind: VehicleKind }) {
 function RemotePlayerAvatar({
   residentId,
   remoteMapRef,
+  localResidentId,
+  localPlayerStateRef,
+  localVehicleKind,
 }: {
   residentId: string;
   remoteMapRef: React.MutableRefObject<Map<string, RemotePlayerRuntime>>;
+  localResidentId: string;
+  localPlayerStateRef: React.MutableRefObject<PlayerRuntimeState>;
+  localVehicleKind: VehicleKind | null;
 }) {
   const initial = remoteMapRef.current.get(residentId);
   const rootRef = useRef<THREE.Group>(null);
@@ -44,10 +50,12 @@ function RemotePlayerAvatar({
     username: string;
     outfitId: string;
     vehicleKind: VehicleKind | null;
+    isPassenger: boolean;
   }>(() => ({
     username: initial?.username ?? 'resident',
     outfitId: initial?.outfitId ?? DEFAULT_AVATAR_APPEARANCE.outfitId,
     vehicleKind: initial?.vehicleKind ?? null,
+    isPassenger: Boolean(initial?.passengerOf),
   }));
 
   useFrame((_, delta) => {
@@ -55,23 +63,63 @@ function RemotePlayerAvatar({
     const snap = remoteMapRef.current.get(residentId);
     if (!snap) return;
 
-    const alpha = 1 - Math.exp(-10 * dt);
-    snap.currentX += (snap.targetX - snap.currentX) * alpha;
-    snap.currentY += (snap.targetY - snap.currentY) * alpha;
-    snap.currentZ += (snap.targetZ - snap.currentZ) * alpha;
-    snap.currentRotY = lerpAngle(snap.currentRotY, snap.targetRotY, dt * 10);
+    // Check if this remote player is sitting behind a driver (local player OR another remote player)
+    let attachedVehicle: VehicleKind | null = null;
+    let driverX = 0;
+    let driverY = 0;
+    let driverZ = 0;
+    let driverRotY = 0;
 
-    animRef.current = snap.anim;
+    if (snap.passengerOf) {
+      if (snap.passengerOf === localResidentId && localVehicleKind) {
+        const lp = localPlayerStateRef.current;
+        attachedVehicle = localVehicleKind;
+        driverX = lp.x;
+        driverY = lp.y;
+        driverZ = lp.z;
+        driverRotY = lp.rotY;
+      } else {
+        const remoteDriver = remoteMapRef.current.get(snap.passengerOf);
+        if (remoteDriver && remoteDriver.vehicleKind) {
+          attachedVehicle = remoteDriver.vehicleKind;
+          driverX = remoteDriver.currentX;
+          driverY = remoteDriver.currentY;
+          driverZ = remoteDriver.currentZ;
+          driverRotY = remoteDriver.currentRotY;
+        }
+      }
+    }
+
+    const isPassengerNow = Boolean(attachedVehicle);
+
+    if (isPassengerNow && attachedVehicle) {
+      const spec = VEHICLE_CATALOG[attachedVehicle];
+      const backDist = Math.abs(spec.passengerOffsetZ);
+      snap.currentX = driverX - Math.sin(driverRotY) * backDist;
+      snap.currentY = driverY;
+      snap.currentZ = driverZ - Math.cos(driverRotY) * backDist;
+      snap.currentRotY = driverRotY;
+      animRef.current = 'sit';
+    } else {
+      const alpha = 1 - Math.exp(-10 * dt);
+      snap.currentX += (snap.targetX - snap.currentX) * alpha;
+      snap.currentY += (snap.targetY - snap.currentY) * alpha;
+      snap.currentZ += (snap.targetZ - snap.currentZ) * alpha;
+      snap.currentRotY = lerpAngle(snap.currentRotY, snap.targetRotY, dt * 10);
+      animRef.current = snap.anim;
+    }
 
     if (
       snap.outfitId !== meta.outfitId ||
       snap.vehicleKind !== meta.vehicleKind ||
-      snap.username !== meta.username
+      snap.username !== meta.username ||
+      isPassengerNow !== meta.isPassenger
     ) {
       setMeta({
         username: snap.username,
         outfitId: snap.outfitId,
         vehicleKind: snap.vehicleKind,
+        isPassenger: isPassengerNow,
       });
     }
 
@@ -81,9 +129,12 @@ function RemotePlayerAvatar({
     }
 
     if (riderGroupRef.current) {
-      const offsetY = snap.vehicleKind
-        ? VEHICLE_CATALOG[snap.vehicleKind].riderOffsetY
-        : 0;
+      let offsetY = 0;
+      if (isPassengerNow && attachedVehicle) {
+        offsetY = VEHICLE_CATALOG[attachedVehicle].passengerOffsetY;
+      } else if (snap.vehicleKind) {
+        offsetY = VEHICLE_CATALOG[snap.vehicleKind].riderOffsetY;
+      }
       riderGroupRef.current.position.y = offsetY;
     }
   });
@@ -105,9 +156,14 @@ function RemotePlayerAvatar({
         initial?.currentZ ?? 0,
       ]}
     >
-      {meta.vehicleKind && <RemoteBikeMesh kind={meta.vehicleKind} />}
+      {meta.vehicleKind && !meta.isPassenger && <RemoteBikeMesh kind={meta.vehicleKind} />}
       <group ref={riderGroupRef}>
-        <AvatarModel appearance={appearance} animRef={animRef} />
+        <AvatarModel
+          appearance={appearance}
+          animRef={animRef}
+          ridingVehicleKind={meta.isPassenger ? null : meta.vehicleKind}
+          isPassenger={meta.isPassenger}
+        />
         <PlayerNameTag username={meta.username} isLocal={false} />
       </group>
     </group>
@@ -117,14 +173,21 @@ function RemotePlayerAvatar({
 interface RemotePlayersLayerProps {
   remoteIds: string[];
   remoteMapRef: React.MutableRefObject<Map<string, RemotePlayerRuntime>>;
+  localResidentId: string;
+  localPlayerStateRef: React.MutableRefObject<PlayerRuntimeState>;
+  localVehicleKind: VehicleKind | null;
 }
 
 /**
- * Renders only currently online remote players with smooth network interpolation.
+ * Renders only currently online remote players with smooth network interpolation
+ * and live back-seat pillion riding attachment.
  */
 export function RemotePlayersLayer({
   remoteIds,
   remoteMapRef,
+  localResidentId,
+  localPlayerStateRef,
+  localVehicleKind,
 }: RemotePlayersLayerProps) {
   return (
     <group>
@@ -133,6 +196,9 @@ export function RemotePlayersLayer({
           key={id}
           residentId={id}
           remoteMapRef={remoteMapRef}
+          localResidentId={localResidentId}
+          localPlayerStateRef={localPlayerStateRef}
+          localVehicleKind={localVehicleKind}
         />
       ))}
     </group>

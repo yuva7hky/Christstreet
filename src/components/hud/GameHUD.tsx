@@ -3,7 +3,7 @@ import { CAMERA_CONFIG } from '../../config/gameConfig';
 import { VEHICLE_CATALOG } from '../../data/bikes';
 import { Minimap } from '../../features/discovery/Minimap';
 import type { RemotePlayerRuntime } from '../../features/multiplayer/multiplayerTypes';
-import type { ActiveWorldBike } from '../../features/vehicles/useBikeSystem';
+import type { ActiveWorldBike, NearbyDriver } from '../../features/vehicles/useBikeSystem';
 import type {
   CameraMode,
   GraphicsQuality,
@@ -32,7 +32,10 @@ interface GameHUDProps {
   activeInteraction: InteractableTarget | null;
   nearbyBike: ActiveWorldBike | null;
   ridingBike: ActiveWorldBike | null;
+  nearbyDriver: NearbyDriver | null;
+  passengerDriver: NearbyDriver | null;
   onToggleBike: () => void;
+  onTogglePassenger: () => void;
   onInteract: () => void;
   onCloseInteraction: () => void;
   quality: GraphicsQuality;
@@ -71,7 +74,10 @@ export function GameHUD({
   activeInteraction,
   nearbyBike,
   ridingBike,
+  nearbyDriver,
+  passengerDriver,
   onToggleBike,
+  onTogglePassenger,
   onInteract,
   onCloseInteraction,
   quality,
@@ -143,7 +149,9 @@ export function GameHUD({
           <div className="rounded-xl border border-white/20 bg-[#060f22]/95 px-2.5 py-1 text-[11px] font-semibold text-slate-100 md:backdrop-blur-md">
             Camera:{' '}
             <span className="text-amber-300">
-              {Boolean(ridingBike) && !focusLabel ? '3rd-Person' : "Bird's-Eye"}
+              {(Boolean(ridingBike) || Boolean(passengerDriver)) && !focusLabel
+                ? '3rd-Person'
+                : "Bird's-Eye"}
             </span>
           </div>
 
@@ -206,7 +214,15 @@ export function GameHUD({
       {/* Desktop Bottom Prompts & Emote Bar vs Mobile Bottom-Center Context Action Button */}
       {showMobileControls ? (
         <div className="pointer-events-none fixed bottom-5 left-1/2 z-30 -translate-x-1/2">
-          {(ridingBike || nearbyBike) && (
+          {passengerDriver ? (
+            <button
+              type="button"
+              onClick={onTogglePassenger}
+              className="pointer-events-auto rounded-2xl border-2 border-red-300/80 bg-red-600/95 px-4 py-2.5 text-xs font-extrabold text-white shadow-2xl md:backdrop-blur-md active:scale-95"
+            >
+              Exit Ride (@{passengerDriver.username})
+            </button>
+          ) : ridingBike || nearbyBike ? (
             <button
               type="button"
               onClick={onToggleBike}
@@ -220,20 +236,42 @@ export function GameHUD({
                 ? `Exit ${VEHICLE_CATALOG[ridingBike.kind].name}`
                 : `Enter ${VEHICLE_CATALOG[nearbyBike!.kind].name}`}
             </button>
-          )}
-          {!activeInteraction && !ridingBike && !nearbyBike && promptTarget && (
+          ) : nearbyDriver ? (
             <button
               type="button"
-              onClick={onInteract}
-              className="pointer-events-auto max-w-[190px] truncate rounded-2xl border-2 border-amber-300/80 bg-[#060f22]/95 px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-2xl md:backdrop-blur-md active:scale-95"
+              onClick={onTogglePassenger}
+              className="pointer-events-auto rounded-2xl border-2 border-amber-300/85 bg-emerald-600/95 px-4 py-2.5 text-xs font-extrabold text-white shadow-2xl md:backdrop-blur-md active:scale-95"
             >
-              Interact: {promptTarget.label}
+              🛵 Sit Behind @{nearbyDriver.username}
             </button>
+          ) : (
+            !activeInteraction &&
+            promptTarget && (
+              <button
+                type="button"
+                onClick={onInteract}
+                className="pointer-events-auto max-w-[190px] truncate rounded-2xl border-2 border-amber-300/80 bg-[#060f22]/95 px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-2xl md:backdrop-blur-md active:scale-95"
+              >
+                Interact: {promptTarget.label}
+              </button>
+            )
           )}
         </div>
       ) : (
         <div className="mb-1 flex flex-col items-center">
-          {(ridingBike || nearbyBike) && (
+          {passengerDriver ? (
+            <div className="pointer-events-auto mx-auto mb-2 flex items-center gap-3 rounded-2xl border border-red-300/65 bg-[#060f22]/95 px-4 py-2.5 text-white shadow-2xl md:backdrop-blur-md">
+              <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-red-300/75 bg-red-400/25 px-1.5 text-xs font-extrabold text-red-300">
+                E
+              </span>
+              <span className="text-sm font-semibold text-white">
+                Riding with @{passengerDriver.username} (Press E to Exit)
+              </span>
+              <Button size="sm" variant="primary" onClick={onTogglePassenger}>
+                Exit
+              </Button>
+            </div>
+          ) : ridingBike || nearbyBike ? (
             <div className="pointer-events-auto mx-auto mb-2 flex items-center gap-3 rounded-2xl border border-emerald-300/65 bg-[#060f22]/95 px-4 py-2.5 text-white shadow-2xl md:backdrop-blur-md">
               <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-emerald-300/75 bg-emerald-400/25 px-1.5 text-xs font-extrabold text-emerald-300">
                 E
@@ -247,9 +285,22 @@ export function GameHUD({
                 {ridingBike ? 'Exit' : 'Ride'}
               </Button>
             </div>
-          )}
-          {!activeInteraction && !ridingBike && !nearbyBike && (
-            <InteractionPrompt target={promptTarget} onInteract={onInteract} />
+          ) : nearbyDriver ? (
+            <div className="pointer-events-auto mx-auto mb-2 flex items-center gap-3 rounded-2xl border border-amber-300/70 bg-[#060f22]/95 px-4 py-2.5 text-white shadow-2xl md:backdrop-blur-md">
+              <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-amber-300/75 bg-amber-400/25 px-1.5 text-xs font-extrabold text-amber-300">
+                E
+              </span>
+              <span className="text-sm font-semibold text-white">
+                Sit Behind @{nearbyDriver.username} ({VEHICLE_CATALOG[nearbyDriver.vehicleKind].name})
+              </span>
+              <Button size="sm" variant="primary" onClick={onTogglePassenger}>
+                Sit
+              </Button>
+            </div>
+          ) : (
+            !activeInteraction && (
+              <InteractionPrompt target={promptTarget} onInteract={onInteract} />
+            )
           )}
           <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-white/20 bg-[#060f22]/90 px-2.5 py-1.5 shadow-lg md:backdrop-blur-md">
             <Button size="sm" variant="ghost" onClick={() => onEmote('wave')}>
@@ -258,7 +309,17 @@ export function GameHUD({
             <Button size="sm" variant="ghost" onClick={() => onEmote('dance')}>
               💃 Dance
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => onEmote('sit')}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                if (nearbyDriver) {
+                  onTogglePassenger();
+                } else {
+                  onEmote('sit');
+                }
+              }}
+            >
               🪑 Sit
             </Button>
           </div>

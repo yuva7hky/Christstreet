@@ -37,6 +37,7 @@ interface ChristmasWorldProps {
   riderOffsetYRef: React.MutableRefObject<number>;
   parkedBikes: ActiveWorldBike[];
   ridingBike: ActiveWorldBike | null;
+  isPassenger?: boolean;
   onStepBikes: () => void;
   remoteIds: string[];
   remoteMapRef: React.MutableRefObject<Map<string, RemotePlayerRuntime>>;
@@ -72,6 +73,7 @@ export function ChristmasWorld({
   riderOffsetYRef,
   parkedBikes,
   ridingBike,
+  isPassenger = false,
   onStepBikes,
   remoteIds,
   remoteMapRef,
@@ -157,11 +159,18 @@ export function ChristmasWorld({
           stateRef={playerStateRef}
           riderOffsetYRef={riderOffsetYRef}
           ridingVehicleKind={ridingBike?.kind ?? null}
+          isPassenger={isPassenger}
           isLocal
           onStep={onStepPlayer}
         />
 
-        <RemotePlayersLayer remoteIds={remoteIds} remoteMapRef={remoteMapRef} />
+        <RemotePlayersLayer
+          remoteIds={remoteIds}
+          remoteMapRef={remoteMapRef}
+          localResidentId={localResident.residentId}
+          localPlayerStateRef={playerStateRef}
+          localVehicleKind={ridingBike?.kind ?? null}
+        />
 
         <DynamicCameraController
           playerStateRef={playerStateRef}
@@ -169,7 +178,7 @@ export function ChristmasWorld({
           cameraBasisRef={cameraBasisRef}
           obstacles={cameraObstacles}
           focusTarget={focusTarget}
-          isRidingBike={Boolean(ridingBike)}
+          isRidingBike={Boolean(ridingBike) || isPassenger}
           zoomExternal={zoom}
           onZoomChange={onZoomChange}
           onStepInteraction={onStepInteraction}

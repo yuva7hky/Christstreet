@@ -16,6 +16,7 @@ interface PlayerAvatarProps {
   stateRef: React.MutableRefObject<PlayerRuntimeState>;
   riderOffsetYRef?: React.MutableRefObject<number>;
   ridingVehicleKind?: VehicleKind | null;
+  isPassenger?: boolean;
   isLocal?: boolean;
   onStep?: (dt: number) => void;
 }
@@ -30,6 +31,7 @@ export function PlayerAvatar({
   stateRef,
   riderOffsetYRef,
   ridingVehicleKind = null,
+  isPassenger = false,
   isLocal = true,
   onStep,
 }: PlayerAvatarProps) {
@@ -61,6 +63,7 @@ export function PlayerAvatar({
         appearance={appearance}
         animRef={animRef}
         ridingVehicleKind={ridingVehicleKind}
+        isPassenger={isPassenger}
       />
       <PlayerNameTag username={username} isLocal={isLocal} />
     </group>

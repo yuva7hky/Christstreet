@@ -13,6 +13,9 @@ All notable changes to CHRIST STREET are documented in this file by development 
 - Added top-left GTA-style circular radar Minimap (`src/features/discovery/Minimap.tsx`) next to `PlayerProfileCard`, showing a rotating player directional arrow, roads, nearby houses, remote online players, own home marker, and proximity-scaled / edge-clamped GTA landmark symbols (`PLAZA`, `SANTA`, `SLEIGH`, `CAFE`, `GIFTS`, `RINK`).
 
 ### Fixed
+- **Handlebar Grip Fix & Multiplayer Pillion Back-Seat Riding Together:**
+  - Updated `AvatarModel.tsx` and `bikes.ts` (`riderOffsetZ`) so bike/motorcycle/snowmobile drivers shift forward onto the saddle with arms reaching narrowly forward (`upperArm` / `lowerArm` / `chest` + seated astride leg bones) right onto the handlebars — synced across both local player and `RemotePlayersLayer.tsx` (with clean rest-quaternion restoration on dismount).
+  - Added multiplayer pillion riding (`useBikeSystem.ts`, `multiplayerTypes.ts`, `usePlayerBroadcast.ts`, `useRemotePlayers.ts`, `RemotePlayersLayer.tsx`, `GameHUD.tsx`, `App.tsx`): approaching another online player on a bike/snowmobile shows **Sit Behind @username** (and pressing `Sit` / `E` / tap attaches cleanly behind them in a seated passenger posture synced at 60 FPS, with **Exit Ride** to dismount).
 - **Mid-Quality GLB Color Recovery, Free-Fire Controls Layout & Top-Left Corner HUD:**
   - Rebuilt all `64` production `.glb` assets from originals (`215.17 MB → 48.68 MB`) using `1024px` WebP `baseColor` textures and lossless PNG PBR maps (`normal` / `metallicRoughness`) + clamped `std.metalness <= 0.15` in `assetLoader.ts` and warmer `WorldLighting.tsx`, restoring rich warm gingerbread house colors and full original character fidelity.
   - Enlarged `HouseNameboard.tsx` to `2.68×0.88` with crisp `512×160` high-contrast `@username` + `plotId` text and tuned mobile default `low` preset (`dpr: 1.15`, `houseRadius: 36`, `nameboardRadius: 32`, `nameboardLimit: 12`).

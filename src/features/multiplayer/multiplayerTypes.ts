@@ -23,6 +23,7 @@ export interface PlayerMoveBroadcast {
   rotY: number;
   anim: AvatarAnimationState;
   vehicleKind: VehicleKind | null;
+  passengerOf?: string | null;
   ts: number;
 }
 
@@ -40,5 +41,6 @@ export interface RemotePlayerRuntime {
   targetRotY: number;
   anim: AvatarAnimationState;
   vehicleKind: VehicleKind | null;
+  passengerOf: string | null;
   lastSeenAt: number;
 }

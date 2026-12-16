@@ -14,6 +14,9 @@ export interface VehicleSpec {
   maxFootprintXZ: number;
   rideSpeed: number;
   riderOffsetY: number;
+  riderOffsetZ: number;
+  passengerOffsetZ: number;
+  passengerOffsetY: number;
   extraRotY: number;
 }
 
@@ -25,7 +28,10 @@ export const VEHICLE_CATALOG: Record<VehicleKind, VehicleSpec> = {
     targetHeight: 1.05,
     maxFootprintXZ: 1.6,
     rideSpeed: 15.5,
-    riderOffsetY: 0.36,
+    riderOffsetY: 0.3,
+    riderOffsetZ: 0.08,
+    passengerOffsetZ: -0.44,
+    passengerOffsetY: 0.34,
     extraRotY: 0,
   },
   'mountain-bike': {
@@ -35,7 +41,10 @@ export const VEHICLE_CATALOG: Record<VehicleKind, VehicleSpec> = {
     targetHeight: 1.15,
     maxFootprintXZ: 1.7,
     rideSpeed: 16.5,
-    riderOffsetY: 0.4,
+    riderOffsetY: 0.34,
+    riderOffsetZ: 0.08,
+    passengerOffsetZ: -0.46,
+    passengerOffsetY: 0.38,
     extraRotY: 0,
   },
   'kick-scooter': {
@@ -45,7 +54,10 @@ export const VEHICLE_CATALOG: Record<VehicleKind, VehicleSpec> = {
     targetHeight: 1.0,
     maxFootprintXZ: 1.3,
     rideSpeed: 14.2,
-    riderOffsetY: 0.16,
+    riderOffsetY: 0.15,
+    riderOffsetZ: -0.02,
+    passengerOffsetZ: -0.36,
+    passengerOffsetY: 0.16,
     extraRotY: 0,
   },
   motorcycle: {
@@ -55,7 +67,10 @@ export const VEHICLE_CATALOG: Record<VehicleKind, VehicleSpec> = {
     targetHeight: 1.2,
     maxFootprintXZ: 1.9,
     rideSpeed: 19.0,
-    riderOffsetY: 0.44,
+    riderOffsetY: 0.36,
+    riderOffsetZ: 0.12,
+    passengerOffsetZ: -0.48,
+    passengerOffsetY: 0.42,
     extraRotY: 0,
   },
   snowmobile: {
@@ -65,7 +80,10 @@ export const VEHICLE_CATALOG: Record<VehicleKind, VehicleSpec> = {
     targetHeight: 1.15,
     maxFootprintXZ: 2.3,
     rideSpeed: 18.5,
-    riderOffsetY: 0.46,
+    riderOffsetY: 0.38,
+    riderOffsetZ: 0.14,
+    passengerOffsetZ: -0.52,
+    passengerOffsetY: 0.44,
     extraRotY: 0,
   },
   snowboard: {
@@ -76,6 +94,9 @@ export const VEHICLE_CATALOG: Record<VehicleKind, VehicleSpec> = {
     maxFootprintXZ: 1.55,
     rideSpeed: 15.0,
     riderOffsetY: 0.12,
+    riderOffsetZ: 0.04,
+    passengerOffsetZ: -0.44,
+    passengerOffsetY: 0.14,
     extraRotY: Math.PI / 2,
   },
 };

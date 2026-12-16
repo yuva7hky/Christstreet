@@ -194,18 +194,78 @@ export function App() {
     ridingSpeedRef,
   });
 
+  // Real-time Multiplayer (Supabase Presence + Remote Interpolation)
+  const presenceMeta = useMemo(
+    () =>
+      isLoggedIn
+        ? {
+            residentId: activeResident.residentId,
+            username: activeResident.username,
+            outfitId: selectedOutfitId,
+            plotId: activeResident.plot.plotId,
+            x: activeResident.plot.spawnX,
+            z: activeResident.plot.spawnZ,
+            joinedAt: Date.now(),
+          }
+        : null,
+    [
+      isLoggedIn,
+      activeResident.residentId,
+      activeResident.username,
+      activeResident.plot.plotId,
+      activeResident.plot.spawnX,
+      activeResident.plot.spawnZ,
+      selectedOutfitId,
+    ]
+  );
+
+  const { channel, onlinePlayers, onlineCount } = useMultiplayerPresence({
+    enabled: isLoggedIn,
+    localMeta: presenceMeta,
+  });
+
+  const { remoteMapRef, remoteIds } = useRemotePlayers({
+    channel,
+    localResidentId: activeResident.residentId,
+    onlinePlayers,
+  });
+
   const {
     parkedBikes,
     ridingBike,
     nearbyBike,
+    nearbyDriver,
+    passengerDriver,
     riderOffsetYRef,
     stepBikeSystem,
     toggleMountOrDismount,
+    togglePassengerRide,
   } = useBikeSystem({
     playerStateRef,
     ridingSpeedRef,
+    remoteMapRef,
     disabled: loginOpen || welcomeOpen || customizerOpen,
   });
+
+  usePlayerBroadcast({
+    channel,
+    residentId: activeResident.residentId,
+    username: activeResident.username,
+    outfitId: selectedOutfitId,
+    vehicleKind: ridingBike?.kind ?? null,
+    passengerOf: passengerDriver?.residentId ?? null,
+    playerStateRef,
+    enabled: isLoggedIn,
+  });
+
+  const handleStepPlayer = useCallback(
+    (dt: number) => {
+      if (!passengerDriver) {
+        stepFrame(dt);
+      }
+    },
+    [passengerDriver, stepFrame]
+  );
 
   useEffect(() => {
     teleportToSpawn(activeResident.plot.spawnX, activeResident.plot.spawnZ);
@@ -216,7 +276,7 @@ export function App() {
     teleportToSpawn,
   ]);
 
-  // Register static landmarks + dynamically register the logged-in resident's own house for 3rd-person view
+  // Register static landmarks + dynamically register the logged-in resident's own house
   const interactionRegistry = useMemo(
     () => new InteractionRegistry(INITIAL_INTERACTABLES),
     []
@@ -258,53 +318,7 @@ export function App() {
     registry: interactionRegistry,
     playerStateRef,
     disabled: loginOpen || welcomeOpen || customizerOpen,
-    suppressKeyE: Boolean(ridingBike || nearbyBike),
-  });
-
-  // Real-time Multiplayer (Supabase Presence + Broadcast + Remote Interpolation)
-  const presenceMeta = useMemo(
-    () =>
-      isLoggedIn
-        ? {
-            residentId: activeResident.residentId,
-            username: activeResident.username,
-            outfitId: selectedOutfitId,
-            plotId: activeResident.plot.plotId,
-            x: activeResident.plot.spawnX,
-            z: activeResident.plot.spawnZ,
-            joinedAt: Date.now(),
-          }
-        : null,
-    [
-      isLoggedIn,
-      activeResident.residentId,
-      activeResident.username,
-      activeResident.plot.plotId,
-      activeResident.plot.spawnX,
-      activeResident.plot.spawnZ,
-      selectedOutfitId,
-    ]
-  );
-
-  const { channel, onlinePlayers, onlineCount } = useMultiplayerPresence({
-    enabled: isLoggedIn,
-    localMeta: presenceMeta,
-  });
-
-  usePlayerBroadcast({
-    channel,
-    residentId: activeResident.residentId,
-    username: activeResident.username,
-    outfitId: selectedOutfitId,
-    vehicleKind: ridingBike?.kind ?? null,
-    playerStateRef,
-    enabled: isLoggedIn,
-  });
-
-  const { remoteMapRef, remoteIds } = useRemotePlayers({
-    channel,
-    localResidentId: activeResident.residentId,
-    onlinePlayers,
+    suppressKeyE: Boolean(ridingBike || nearbyBike || passengerDriver || nearbyDriver),
   });
 
   // Auto-dismiss status toast cleanly
@@ -429,12 +443,13 @@ export function App() {
           riderOffsetYRef={riderOffsetYRef}
           parkedBikes={parkedBikes}
           ridingBike={ridingBike}
+          isPassenger={Boolean(passengerDriver)}
           onStepBikes={stepBikeSystem}
           remoteIds={remoteIds}
           remoteMapRef={remoteMapRef}
           cameraTargetRef={cameraTargetRef}
           cameraBasisRef={cameraBasisRef}
-          onStepPlayer={stepFrame}
+          onStepPlayer={handleStepPlayer}
           onStepInteraction={stepInteractionDetection}
           focusTarget={focusTarget}
           zoom={zoom}
@@ -458,7 +473,10 @@ export function App() {
         activeInteraction={activeInteraction}
         nearbyBike={nearbyBike}
         ridingBike={ridingBike}
+        nearbyDriver={nearbyDriver}
+        passengerDriver={passengerDriver}
         onToggleBike={toggleMountOrDismount}
+        onTogglePassenger={togglePassengerRide}
         onInteract={triggerInteraction}
         onCloseInteraction={closeInteraction}
         quality={quality}
@@ -484,6 +502,7 @@ export function App() {
       {showMobileControls &&
         !loginOpen &&
         !welcomeOpen &&
+        !passengerDriver &&
         (ridingBike ? (
           <MobileBikeControls bikeSteerRef={bikeSteerRef} />
         ) : (

@@ -49,6 +49,7 @@ export function useRemotePlayers({
           targetRotY: 0,
           anim: 'idle',
           vehicleKind: null,
+          passengerOf: null,
           lastSeenAt: Date.now(),
         });
       } else {
@@ -84,6 +85,7 @@ export function useRemotePlayers({
         existing.anim = p.anim;
         existing.outfitId = p.outfitId;
         existing.vehicleKind = p.vehicleKind;
+        existing.passengerOf = p.passengerOf ?? null;
         existing.lastSeenAt = Date.now();
       } else {
         map.set(p.residentId, {
@@ -100,6 +102,7 @@ export function useRemotePlayers({
           targetRotY: p.rotY,
           anim: p.anim,
           vehicleKind: p.vehicleKind,
+          passengerOf: p.passengerOf ?? null,
           lastSeenAt: Date.now(),
         });
         setRemoteIds((prev) =>
