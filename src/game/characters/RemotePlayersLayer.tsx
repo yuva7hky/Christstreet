@@ -51,11 +51,13 @@ function RemotePlayerAvatar({
     outfitId: string;
     vehicleKind: VehicleKind | null;
     isPassenger: boolean;
+    chatMessage: string | null;
   }>(() => ({
     username: initial?.username ?? 'resident',
     outfitId: initial?.outfitId ?? DEFAULT_AVATAR_APPEARANCE.outfitId,
     vehicleKind: initial?.vehicleKind ?? null,
     isPassenger: Boolean(initial?.passengerOf),
+    chatMessage: null,
   }));
 
   useFrame((_, delta) => {
@@ -109,17 +111,28 @@ function RemotePlayerAvatar({
       animRef.current = snap.anim;
     }
 
+    const activeChat =
+      snap.chatMessage && snap.chatExpiresAt && Date.now() < snap.chatExpiresAt
+        ? snap.chatMessage
+        : null;
+    if (!activeChat && snap.chatMessage) {
+      snap.chatMessage = null;
+      snap.chatExpiresAt = 0;
+    }
+
     if (
       snap.outfitId !== meta.outfitId ||
       snap.vehicleKind !== meta.vehicleKind ||
       snap.username !== meta.username ||
-      isPassengerNow !== meta.isPassenger
+      isPassengerNow !== meta.isPassenger ||
+      activeChat !== meta.chatMessage
     ) {
       setMeta({
         username: snap.username,
         outfitId: snap.outfitId,
         vehicleKind: snap.vehicleKind,
         isPassenger: isPassengerNow,
+        chatMessage: activeChat,
       });
     }
 
@@ -164,7 +177,11 @@ function RemotePlayerAvatar({
           ridingVehicleKind={meta.isPassenger ? null : meta.vehicleKind}
           isPassenger={meta.isPassenger}
         />
-        <PlayerNameTag username={meta.username} isLocal={false} />
+        <PlayerNameTag
+          username={meta.username}
+          isLocal={false}
+          chatMessage={meta.chatMessage}
+        />
       </group>
     </group>
   );

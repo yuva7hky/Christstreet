@@ -247,7 +247,7 @@ export function App() {
     disabled: loginOpen || welcomeOpen || customizerOpen,
   });
 
-  usePlayerBroadcast({
+  const { sendChatBroadcast } = usePlayerBroadcast({
     channel,
     residentId: activeResident.residentId,
     username: activeResident.username,
@@ -257,6 +257,34 @@ export function App() {
     playerStateRef,
     enabled: isLoggedIn,
   });
+
+  const [localChatMessage, setLocalChatMessage] = useState<string | null>(null);
+  const chatTimerRef = useRef<number | null>(null);
+
+  const handleSendChat = useCallback(
+    (rawMessage: string) => {
+      const cleaned = rawMessage.trim().slice(0, 70);
+      if (!cleaned) return;
+      setLocalChatMessage(cleaned);
+      sendChatBroadcast(cleaned);
+      if (chatTimerRef.current !== null) {
+        window.clearTimeout(chatTimerRef.current);
+      }
+      chatTimerRef.current = window.setTimeout(() => {
+        setLocalChatMessage(null);
+        chatTimerRef.current = null;
+      }, 7000);
+    },
+    [sendChatBroadcast]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (chatTimerRef.current !== null) {
+        window.clearTimeout(chatTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleStepPlayer = useCallback(
     (dt: number) => {
@@ -444,6 +472,7 @@ export function App() {
           parkedBikes={parkedBikes}
           ridingBike={ridingBike}
           isPassenger={Boolean(passengerDriver)}
+          localChatMessage={localChatMessage}
           onStepBikes={stepBikeSystem}
           remoteIds={remoteIds}
           remoteMapRef={remoteMapRef}
@@ -492,6 +521,7 @@ export function App() {
         onResetCamera={handleResetCamera}
         onReturnHome={handleReturnHome}
         onEmote={triggerEmote}
+        onSendChat={handleSendChat}
         onOpenHelp={() => setWelcomeOpen(true)}
         onOpenLogin={() => setLoginOpen(true)}
         playerStateRef={playerStateRef}

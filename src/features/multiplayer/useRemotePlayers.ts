@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type {
+  PlayerChatBroadcast,
   PlayerMoveBroadcast,
   PresencePlayerMeta,
   RemotePlayerRuntime,
@@ -108,6 +109,16 @@ export function useRemotePlayers({
         setRemoteIds((prev) =>
           prev.includes(p.residentId) ? prev : [...prev, p.residentId]
         );
+      }
+    });
+
+    channel.on('broadcast', { event: 'player_chat' }, (msg) => {
+      const c = msg.payload as PlayerChatBroadcast | undefined;
+      if (!c || c.residentId === localResidentId || !c.message) return;
+      const existing = remoteMapRef.current.get(c.residentId);
+      if (existing) {
+        existing.chatMessage = c.message;
+        existing.chatExpiresAt = Date.now() + 7000;
       }
     });
   }, [channel, localResidentId]);

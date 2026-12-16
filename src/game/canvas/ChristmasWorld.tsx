@@ -38,6 +38,7 @@ interface ChristmasWorldProps {
   parkedBikes: ActiveWorldBike[];
   ridingBike: ActiveWorldBike | null;
   isPassenger?: boolean;
+  localChatMessage?: string | null;
   onStepBikes: () => void;
   remoteIds: string[];
   remoteMapRef: React.MutableRefObject<Map<string, RemotePlayerRuntime>>;
@@ -74,6 +75,7 @@ export function ChristmasWorld({
   parkedBikes,
   ridingBike,
   isPassenger = false,
+  localChatMessage = null,
   onStepBikes,
   remoteIds,
   remoteMapRef,
@@ -160,6 +162,7 @@ export function ChristmasWorld({
           riderOffsetYRef={riderOffsetYRef}
           ridingVehicleKind={ridingBike?.kind ?? null}
           isPassenger={isPassenger}
+          chatMessage={localChatMessage}
           isLocal
           onStep={onStepPlayer}
         />

@@ -27,6 +27,13 @@ export interface PlayerMoveBroadcast {
   ts: number;
 }
 
+export interface PlayerChatBroadcast {
+  residentId: string;
+  username: string;
+  message: string;
+  ts: number;
+}
+
 export interface RemotePlayerRuntime {
   residentId: string;
   username: string;
@@ -42,5 +49,7 @@ export interface RemotePlayerRuntime {
   anim: AvatarAnimationState;
   vehicleKind: VehicleKind | null;
   passengerOf: string | null;
+  chatMessage?: string | null;
+  chatExpiresAt?: number;
   lastSeenAt: number;
 }

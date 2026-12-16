@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { VehicleKind } from '../../data/bikes';
 import type { PlayerRuntimeState } from '../../types/game';
-import type { PlayerMoveBroadcast } from './multiplayerTypes';
+import type { PlayerChatBroadcast, PlayerMoveBroadcast } from './multiplayerTypes';
 
 interface UsePlayerBroadcastOptions {
   channel: RealtimeChannel | null;
@@ -30,7 +30,7 @@ export function usePlayerBroadcast({
   passengerOf,
   playerStateRef,
   enabled,
-}: UsePlayerBroadcastOptions): void {
+}: UsePlayerBroadcastOptions): { sendChatBroadcast: (message: string) => void } {
   const lastSentRef = useRef<{
     x: number;
     y: number;
@@ -104,4 +104,28 @@ export function usePlayerBroadcast({
       window.clearInterval(timer);
     };
   }, [channel, enabled, residentId, username, outfitId, vehicleKind, passengerOf, playerStateRef]);
+
+  const sendChatBroadcast = useCallback(
+    (message: string) => {
+      if (!channel || !enabled) return;
+      const trimmed = message.trim().slice(0, 80);
+      if (!trimmed) return;
+      const payload: PlayerChatBroadcast = {
+        residentId,
+        username,
+        message: trimmed,
+        ts: Date.now(),
+      };
+      channel
+        .send({
+          type: 'broadcast',
+          event: 'player_chat',
+          payload,
+        })
+        .catch(() => {});
+    },
+    [channel, enabled, residentId, username]
+  );
+
+  return { sendChatBroadcast };
 }

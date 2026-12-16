@@ -51,6 +51,7 @@ interface GameHUDProps {
   onResetCamera: () => void;
   onReturnHome: () => void;
   onEmote: (emote: 'wave' | 'dance' | 'sit') => void;
+  onSendChat: (message: string) => void;
   onOpenHelp: () => void;
   onOpenLogin: () => void;
   playerStateRef: MutableRefObject<PlayerRuntimeState>;
@@ -93,6 +94,7 @@ export function GameHUD({
   onResetCamera,
   onReturnHome,
   onEmote,
+  onSendChat,
   onOpenHelp,
   onOpenLogin,
   playerStateRef,
@@ -100,6 +102,17 @@ export function GameHUD({
   localResident,
 }: GameHUDProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatDraft, setChatDraft] = useState('');
+
+  const handleSubmitChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = chatDraft.trim();
+    if (!trimmed) return;
+    onSendChat(trimmed);
+    setChatDraft('');
+    setChatOpen(false);
+  };
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-2 sm:p-3.5">
@@ -125,12 +138,35 @@ export function GameHUD({
         </div>
 
         <div className="pointer-events-auto flex flex-col items-end gap-1.5">
-          {/* Online Counter (e.g. 1 / 419) */}
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-[#060f22]/95 px-3 py-1.5 text-xs font-bold text-white shadow-lg md:backdrop-blur-md">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-            <span>
-              Online: <span className="text-emerald-300">{onlineCount}</span> / {totalResidents}
-            </span>
+          {/* Online Counter + Small Top-Right Door Exit Icon */}
+          <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-[#060f22]/95 px-3 py-1.5 text-xs font-bold text-white shadow-lg md:backdrop-blur-md">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+              <span>
+                Online: <span className="text-emerald-300">{onlineCount}</span> / {totalResidents}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              title="Exit to Login"
+              aria-label="Exit to Login"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-red-400/55 bg-[#060f22]/95 text-red-300 shadow-lg transition hover:bg-red-600/85 hover:text-white active:scale-95 md:backdrop-blur-md"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -177,6 +213,54 @@ export function GameHUD({
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Left-Corner Message Button + Quick Overhead Chat Input */}
+      <div className="pointer-events-auto fixed left-2.5 top-[92px] z-30 flex items-center gap-2 sm:left-3.5 sm:top-[116px]">
+        <button
+          type="button"
+          onClick={() => setChatOpen((prev) => !prev)}
+          aria-label="Send overhead chat message"
+          title="Message"
+          className={`flex h-10 w-10 items-center justify-center rounded-full border-2 text-base shadow-lg transition active:scale-95 ${
+            chatOpen
+              ? 'border-amber-300 bg-amber-400 text-slate-950'
+              : 'border-white/30 bg-[#081227]/85 text-white hover:border-amber-300/70'
+          }`}
+        >
+          💬
+        </button>
+
+        {chatOpen && (
+          <form
+            onSubmit={handleSubmitChat}
+            className="flex items-center gap-1.5 rounded-2xl border border-amber-300/65 bg-[#060f22]/95 p-1.5 shadow-2xl"
+          >
+            <input
+              type="text"
+              value={chatDraft}
+              onChange={(e) => setChatDraft(e.target.value)}
+              maxLength={70}
+              autoFocus
+              placeholder="Type message (7s)..."
+              className="w-36 rounded-xl border border-white/15 bg-[#0e1b36] px-2.5 py-1.5 text-xs text-white placeholder-slate-400 focus:border-amber-300 focus:outline-none sm:w-48"
+            />
+            <button
+              type="submit"
+              className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-500 active:scale-95"
+            >
+              Send
+            </button>
+            <button
+              type="button"
+              onClick={() => setChatOpen(false)}
+              className="rounded-lg px-1.5 py-1 text-xs font-bold text-slate-300 hover:bg-white/10 hover:text-white"
+              aria-label="Close message input"
+            >
+              ✕
+            </button>
+          </form>
+        )}
       </div>
 
       {/* Clear High-Contrast Toast / Status Message */}
