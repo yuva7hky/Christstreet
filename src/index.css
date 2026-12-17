@@ -15,3 +15,76 @@ body,
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Lightweight pure-CSS handcrafted wooden Christmas board (zero image weight, fast on mobile) */
+.cs-wood-board {
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(45, 19, 6, 0.24) 0px,
+      rgba(45, 19, 6, 0.24) 2px,
+      transparent 2px,
+      transparent 38px
+    ),
+    linear-gradient(180deg, #8b4720 0%, #6d3415 52%, #52240c 100%);
+  border: 2.5px solid #c97b38;
+  box-shadow:
+    0 20px 45px rgba(4, 10, 24, 0.72),
+    inset 0 1px 0 rgba(255, 224, 178, 0.35),
+    inset 0 -3px 10px rgba(24, 8, 2, 0.55);
+}
+
+.cs-wood-crest {
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(42, 16, 4, 0.22) 0px,
+      rgba(42, 16, 4, 0.22) 1.5px,
+      transparent 1.5px,
+      transparent 18px
+    ),
+    linear-gradient(180deg, #9a5024 0%, #6b3314 100%);
+  border: 2px solid #e6a852;
+  box-shadow:
+    0 8px 20px rgba(8, 6, 12, 0.55),
+    inset 0 1px 0 rgba(255, 232, 185, 0.45);
+}
+
+.cs-candy-trim {
+  background: repeating-linear-gradient(
+    -45deg,
+    #dc2626 0px,
+    #dc2626 7px,
+    #fff7ed 7px,
+    #fff7ed 14px
+  );
+}
+
+.cs-candy-btn {
+  background: linear-gradient(180deg, #ef233c 0%, #c81228 60%, #9b0c1e 100%);
+  border: 2px solid #fca5a5;
+  box-shadow:
+    0 5px 0 #6f0915,
+    0 10px 20px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.45);
+}
+
+.cs-candy-btn:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 3px 0 #6f0915,
+    0 6px 12px rgba(0, 0, 0, 0.4);
+}
+
+.cs-cream-input {
+  background: linear-gradient(180deg, #fffaf0 0%, #f5e6cc 100%);
+  border: 2px solid #eab354;
+  color: #2b1507;
+  box-shadow:
+    inset 0 2px 5px rgba(92, 45, 16, 0.16),
+    0 2px 10px rgba(250, 204, 21, 0.18);
+}
+
+.cs-cream-input::placeholder {
+  color: #8b6a4f;
+}

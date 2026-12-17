@@ -14,11 +14,11 @@ export function InteractionPrompt({ target, onInteract }: InteractionPromptProps
   if (!target) return null;
 
   return (
-    <div className="pointer-events-auto mx-auto mb-2 flex items-center gap-3 rounded-2xl border border-amber-300/65 bg-[#060f22]/95 px-4 py-2.5 text-white shadow-2xl backdrop-blur-md">
-      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-amber-300/75 bg-amber-400/25 px-1.5 text-xs font-extrabold text-amber-300">
+    <div className="cs-wood-crest pointer-events-auto mx-auto mb-2 flex items-center gap-3 rounded-2xl px-4 py-2 text-white shadow-2xl">
+      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-[#fde047]/75 bg-[#f59e0b]/25 px-1.5 text-xs font-extrabold text-[#fde047]">
         E
       </span>
-      <span className="text-sm font-semibold text-white">{target.promptText}</span>
+      <span className="text-sm font-semibold text-[#fff7e6]">{target.promptText}</span>
       <Button size="sm" variant="primary" onClick={onInteract}>
         Interact
       </Button>
@@ -49,9 +49,9 @@ export function InteractionModal({ target, onClose }: InteractionModalProps) {
 
   return (
     <Modal open={Boolean(target)} title={`${KIND_ICON[target.kind]} ${target.label}`} onClose={onClose}>
-      <p className="text-sm font-medium leading-relaxed text-slate-100">{target.description}</p>
-      <div className="mt-4 flex items-center justify-between gap-2 text-xs text-slate-300">
-        <span>Walk away or press Esc / E to return to Bird&apos;s-Eye exploration.</span>
+      <p className="text-sm font-medium leading-relaxed text-[#fff7e6]">{target.description}</p>
+      <div className="mt-4 flex items-center justify-between gap-2 text-xs text-[#ffebc2]">
+        <span>Walk away or press Esc / E to continue exploring.</span>
         <Button size="sm" variant="primary" onClick={onClose}>
           Done
         </Button>

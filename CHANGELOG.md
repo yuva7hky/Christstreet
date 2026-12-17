@@ -13,6 +13,8 @@ All notable changes to CHRIST STREET are documented in this file by development 
 - Added top-left GTA-style circular radar Minimap (`src/features/discovery/Minimap.tsx`) next to `PlayerProfileCard`, showing a rotating player directional arrow, roads, nearby houses, remote online players, own home marker, and proximity-scaled / edge-clamped GTA landmark symbols (`PLAZA`, `SANTA`, `SLEIGH`, `CAFE`, `GIFTS`, `RINK`).
 
 ### Fixed
+- **Handcrafted Wooden Christmas Board UI Theme (Zero Mobile Overhead):**
+  - Restyled `UsernameEntry.tsx`, `Modal.tsx`, `Button.tsx`, `GameMenu.tsx`, `AvatarCustomizer.tsx`, `WelcomeModal.tsx`, `InteractionPrompt.tsx`, `LoadingScreen.tsx`, and the mobile `Landscape Gaming Mode` panel in `App.tsx` using pure CSS wooden planks (`cs-wood-board`), snow roof caps, warm cream inputs (`cs-cream-input`), candy-cane red buttons (`cs-candy-btn`), and festive lantern/crest accents without heavy images or blur passes.
 - **Top-Right Door Exit Button & Left-Corner Overhead Chat Bubbles:**
   - Added a compact top-right Door Exit icon button in `GameHUD.tsx` right beside the `Online` counter to return straight to the login modal anytime.
   - Added a left-corner `💬` message button below the minimap in `GameHUD.tsx` that opens a quick text input and displays a floating speech bubble right above the player's `@username` name card (`PlayerNameTag.tsx`) for `7` seconds, synced live across multiplayer via `player_chat` broadcast (`usePlayerBroadcast.ts`, `useRemotePlayers.ts`, `RemotePlayersLayer.tsx`).

@@ -77,7 +77,7 @@ export function AvatarCustomizer({
     >
       <div className="grid grid-cols-[145px_1fr] items-stretch gap-3 sm:grid-cols-[210px_1fr]">
         {/* Left: Live 3D Character Preview */}
-        <div className="relative flex min-h-[195px] flex-col justify-between overflow-hidden rounded-2xl border border-amber-300/30 bg-gradient-to-b from-[#112349] to-[#070f21] sm:min-h-[250px]">
+        <div className="relative flex min-h-[195px] flex-col justify-between overflow-hidden rounded-2xl border-2 border-[#e6a852]/55 bg-gradient-to-b from-[#172c54] to-[#0a1429] shadow-inner sm:min-h-[250px]">
           <div className="relative flex-1">
             {open && (
               <Canvas
@@ -94,17 +94,17 @@ export function AvatarCustomizer({
               </Canvas>
             )}
           </div>
-          <div className="border-t border-white/10 bg-[#060d1d]/85 px-2.5 py-2 text-center">
-            <div className="truncate text-xs font-bold text-amber-300">
+          <div className="border-t border-[#e6a852]/30 bg-[#2b1307]/90 px-2.5 py-2 text-center">
+            <div className="truncate text-xs font-bold text-[#ffe082]">
               {activeOutfit.name}
             </div>
-            <div className="truncate text-[10px] text-slate-300">{activeOutfit.tag}</div>
+            <div className="truncate text-[10px] text-[#ffebc2]">{activeOutfit.tag}</div>
           </div>
         </div>
 
         {/* Right: Outfit Choices & Actions */}
         <div className="flex min-w-0 flex-col justify-between gap-2.5">
-          <p className="hidden text-xs text-slate-300 sm:block">
+          <p className="hidden text-xs font-medium text-[#ffebc2] sm:block">
             Tap any outfit on the right to preview it live on your 3D character!
           </p>
 
@@ -118,21 +118,21 @@ export function AvatarCustomizer({
                   onClick={() => onSelectOutfit(outfit.id)}
                   className={`flex items-center gap-2 rounded-xl border p-2 text-left transition ${
                     isSelected
-                      ? 'border-amber-300 bg-amber-400/15 shadow-md'
-                      : 'border-white/10 bg-[#132347]/70 hover:border-white/30 hover:bg-[#1a2f5e]'
+                      ? 'border-[#fde047] bg-[#f59e0b]/25 shadow-md'
+                      : 'border-[#e6a852]/30 bg-[#2a1207]/80 hover:border-[#fde047]/60 hover:bg-[#3e1c0c]'
                   }`}
                 >
                   <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/25 text-xs shadow"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/30 text-xs shadow"
                     style={{ backgroundColor: outfit.accentColor }}
                   >
                     {isSelected ? '✓' : '🧥'}
                   </span>
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-bold text-white">
+                    <div className="truncate text-xs font-bold text-[#fff8e7]">
                       {outfit.name}
                     </div>
-                    <div className="truncate text-[10px] text-amber-200/90">
+                    <div className="truncate text-[10px] text-[#ffe082]">
                       {outfit.tag}
                     </div>
                   </div>

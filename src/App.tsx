@@ -572,28 +572,32 @@ export function App() {
       />
 
       {isLoggedIn && isMobilePortrait && !portraitBypassed && !loginOpen && !welcomeOpen && (
-        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#060d1f]/95 p-6 text-center backdrop-blur-md">
-          <div className="w-full max-w-sm rounded-3xl border border-amber-300/30 bg-[#0b162c]/95 p-6 text-white shadow-2xl">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-300/40 bg-gradient-to-br from-red-600/80 to-amber-500/80 text-3xl shadow-lg">
+        <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#060d1f]/85 p-6 text-center">
+          <div className="cs-wood-board relative w-full max-w-sm rounded-3xl p-6 text-[#fff7e6]">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-1.5 left-4 right-4 h-3 rounded-full bg-gradient-to-b from-white via-[#eaf3ff] to-[#bed6f7]"
+            />
+            <div className="mx-auto mb-3 mt-1 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#fde047]/60 bg-gradient-to-br from-[#dc2626] to-[#f59e0b] text-3xl shadow-lg">
               📱
             </div>
-            <h2 className="text-lg font-extrabold tracking-wide text-amber-300">
+            <h2 className="text-lg font-extrabold tracking-wide text-[#ffe082]">
               Landscape Gaming Mode
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-slate-200">
+            <p className="mt-2 text-xs leading-relaxed text-[#ffebc2]">
               Rotate your phone sideways or tap below to play CHRIST STREET in full-screen landscape mode!
             </p>
             <button
               type="button"
               onClick={() => void requestMobileLandscapeFullscreen()}
-              className="mt-5 w-full rounded-xl bg-gradient-to-r from-red-600 to-rose-500 px-4 py-3 text-sm font-bold text-white shadow-lg transition active:scale-95"
+              className="cs-candy-btn mt-5 w-full rounded-full px-4 py-3 text-sm font-extrabold text-white transition"
             >
               Switch to Landscape Fullscreen
             </button>
             <button
               type="button"
               onClick={() => setPortraitBypassed(true)}
-              className="mt-3 text-xs font-medium text-slate-400 underline underline-offset-2 hover:text-slate-200"
+              className="mt-3 text-xs font-semibold text-[#ffebc2]/80 underline underline-offset-2 hover:text-white"
             >
               Continue in Portrait anyway
             </button>

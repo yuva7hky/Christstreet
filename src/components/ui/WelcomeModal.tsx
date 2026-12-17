@@ -16,32 +16,31 @@ export function WelcomeModal({
 }: WelcomeModalProps) {
   return (
     <Modal open={open} title="Welcome to CHRIST STREET" onClose={onStart}>
-      <p className="text-sm leading-relaxed text-slate-200">
-        <span className="font-semibold text-amber-300">
+      <p className="text-sm leading-relaxed text-[#fff7e6]">
+        <span className="font-bold text-[#ffe082]">
           One World. One Christmas Street. Everyone Has a Home.
         </span>
       </p>
-      <p className="mt-2 text-xs leading-relaxed text-slate-300">
-        You are exploring the <span className="font-semibold text-white">Phase 1 Local Village Prototype</span>{' '}
-        as sample resident <span className="font-semibold text-amber-300">@{sampleUsername}</span>{' '}
-        (Plot <span className="font-semibold text-white">{samplePlotId}</span>).
+      <p className="mt-2 text-xs leading-relaxed text-[#ffebc2]">
+        Exploring as <span className="font-bold text-[#fde047]">@{sampleUsername}</span> (Plot{' '}
+        <span className="font-bold text-white">{samplePlotId}</span>).
       </p>
 
-      <div className="mt-4 space-y-2 rounded-xl border border-white/10 bg-[#091224]/70 p-3 text-xs text-slate-200">
-        <div className="font-semibold text-amber-200">Controls</div>
-        <ul className="space-y-1 text-slate-300">
+      <div className="mt-3 space-y-2 rounded-2xl border border-[#e6a852]/35 bg-[#2a1207]/85 p-3 text-xs text-[#fff3d6]">
+        <div className="font-bold text-[#ffe082]">Controls Guide</div>
+        <ul className="space-y-1.5 text-[#ffebc2]">
           <li>
-            <span className="font-semibold text-white">Desktop:</span> WASD / Arrow keys to walk,
-            Shift to run, Space to jump, E to interact near landmarks, Scroll wheel to zoom.
+            <span className="font-bold text-white">Desktop:</span> WASD / Arrow keys to walk, Shift
+            to run, Space to jump, Drag mouse to rotate 360°, E to ride/interact, Scroll to zoom.
           </li>
           <li>
-            <span className="font-semibold text-white">Mobile:</span> Touch thumbstick, Jump/Run
-            buttons, Tap Interact near objects, Pinch to zoom.
+            <span className="font-bold text-white">Mobile:</span> Left joystick + Auto-Run button,
+            Swipe right screen to rotate 360°, Jump/Dance/Wave on right, 💬 Message on left.
           </li>
         </ul>
       </div>
 
-      <div className="mt-5 flex justify-end">
+      <div className="mt-4 flex justify-end">
         <Button onClick={onStart} className="w-full sm:w-auto">
           Enter Christmas Village
         </Button>

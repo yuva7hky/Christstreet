@@ -60,7 +60,7 @@ export function GameMenu({
       <div className="space-y-3">
         {/* Find Any Resident House */}
         <div>
-          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
+          <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#ffe082]">
             Find Resident House (@username or Plot)
           </div>
           <input
@@ -68,17 +68,17 @@ export function GameMenu({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search @username or CV-001..."
-            className="w-full rounded-xl border border-white/15 bg-[#091224] px-3 py-1.5 text-xs text-white placeholder-slate-400 focus:border-amber-300 focus:outline-none"
+            className="cs-cream-input w-full rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none"
           />
           <div className="mt-1.5 max-h-24 space-y-1 overflow-y-auto pr-1">
             {matchingHouses.map((h) => (
               <div
                 key={h.houseId}
-                className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#132347]/65 px-2.5 py-1 text-xs"
+                className="flex items-center justify-between gap-2 rounded-xl border border-[#e6a852]/30 bg-[#2a1207]/85 px-2.5 py-1 text-xs"
               >
                 <div className="min-w-0">
-                  <span className="font-semibold text-amber-300">@{h.username}</span>{' '}
-                  <span className="text-[11px] text-slate-300">
+                  <span className="font-bold text-[#ffe082]">@{h.username}</span>{' '}
+                  <span className="text-[11px] text-[#ffebc2]/85">
                     ({h.plot.plotId} · {HOUSE_CATALOG[h.plot.houseType]?.label ?? h.plot.houseType})
                   </span>
                 </div>
@@ -99,7 +99,7 @@ export function GameMenu({
 
         {/* Graphics Quality */}
         <div>
-          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
+          <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#ffe082]">
             Graphics Quality
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -138,7 +138,7 @@ export function GameMenu({
         {/* Landmark Camera Preview */}
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#ffe082]">
               Preview Locations
             </span>
             <button
@@ -147,7 +147,7 @@ export function GameMenu({
                 onResetCamera();
                 onClose();
               }}
-              className="text-xs font-semibold text-amber-300 hover:underline"
+              className="text-xs font-bold text-[#fde047] hover:underline"
             >
               Snap to Avatar
             </button>
@@ -161,7 +161,7 @@ export function GameMenu({
                   onFocusLocation(loc.x, loc.z, loc.name);
                   onClose();
                 }}
-                className="rounded-lg border border-white/10 bg-[#132347]/70 px-2.5 py-1.5 text-left text-xs text-slate-100 hover:border-amber-300/50 hover:bg-[#1a2f5e]"
+                className="rounded-xl border border-[#e6a852]/30 bg-[#2a1207]/85 px-2.5 py-1.5 text-left text-xs font-semibold text-[#fff3d6] hover:border-[#fde047]/70 hover:bg-[#3f1c0b]"
               >
                 {loc.name}
               </button>
