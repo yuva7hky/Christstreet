@@ -210,7 +210,11 @@ export function stepDynamicCamera(
   obstacles: WorldColliders,
   dt: number,
   basisOut?: CameraBasis,
-  isRidingBike = false
+  isRidingBike = false,
+  isChaseCamera = false,
+  isSnowballAim = false,
+  snowballYawOffset = 0,
+  snowballPitch = 0.36
 ): void {
   const clampedDt = Math.min(dt, 0.05);
 
@@ -222,25 +226,25 @@ export function stepDynamicCamera(
   let desiredLookZ: number;
   let smoothingSpeed: number;
 
-  if (isRidingBike && !camState.focusOverride) {
-    // MODE 2 (Riding Only): Third-Person Chase Camera with 360° Free-Look Orbit
-    const cosY = Math.cos(camState.yawOffset);
-    const sinY = Math.sin(camState.yawOffset);
-    const baseDirX = Math.sin(player.rotY);
-    const baseDirZ = Math.cos(player.rotY);
-    const dirX = baseDirX * cosY - baseDirZ * sinY;
-    const dirZ = baseDirX * sinY + baseDirZ * cosY;
+  if (isSnowballAim && !camState.focusOverride) {
+    // MODE 3 (Free-Fire Over-Shoulder Aim View): behind player's right shoulder looking along arc
+    const aimYaw = player.rotY + snowballYawOffset;
+    const dirX = Math.sin(aimYaw);
+    const dirZ = Math.cos(aimYaw);
+    const rightX = dirZ;
+    const rightZ = -dirX;
 
-    const camDist = 6.2;
-    const camHeight = Math.max(1.7, Math.min(6.4, 2.9 + camState.pitchOffset * 4.2));
+    const camDist = 5.1;
+    const camHeight = 2.45 + (0.45 - snowballPitch) * 0.9;
+    const shoulderOffset = 0.65;
 
-    const rawCamX = player.x - dirX * camDist;
+    const rawCamX = player.x - dirX * camDist + rightX * shoulderOffset;
     const rawCamY = player.y + camHeight;
-    const rawCamZ = player.z - dirZ * camDist;
+    const rawCamZ = player.z - dirZ * camDist + rightZ * shoulderOffset;
 
     const resolved = resolveCameraObstructions(
       player.x,
-      player.y + 1.4,
+      player.y + 1.45,
       player.z,
       rawCamX,
       rawCamY,
@@ -252,10 +256,47 @@ export function stepDynamicCamera(
     desiredCamY = resolved.y;
     desiredCamZ = resolved.z;
 
-    desiredLookX = player.x + dirX * 3.5;
-    desiredLookY = player.y + 1.3;
-    desiredLookZ = player.z + dirZ * 3.5;
-    smoothingSpeed = 5.4;
+    const aimDist = 8.0 + snowballPitch * 6.0;
+    desiredLookX = player.x + dirX * aimDist + rightX * 0.25;
+    desiredLookY = player.y + 1.25 + snowballPitch * 1.4;
+    desiredLookZ = player.z + dirZ * aimDist + rightZ * 0.25;
+    smoothingSpeed = 9.0;
+  } else if ((isRidingBike || isChaseCamera) && !camState.focusOverride) {
+    // MODE 2 (Third-Person Chase / Bike): Behind player, wider framing, anti-clipping
+    const cosY = Math.cos(camState.yawOffset);
+    const sinY = Math.sin(camState.yawOffset);
+    const baseDirX = Math.sin(player.rotY);
+    const baseDirZ = Math.cos(player.rotY);
+    const dirX = baseDirX * cosY - baseDirZ * sinY;
+    const dirZ = baseDirX * sinY + baseDirZ * cosY;
+
+    const camDist = isChaseCamera ? 7.2 : 6.2;
+    const baseCamHeight = isChaseCamera ? 3.5 : 2.9;
+    const camHeight = Math.max(1.8, Math.min(6.8, baseCamHeight + camState.pitchOffset * 4.2));
+
+    const rawCamX = player.x - dirX * camDist;
+    const rawCamY = player.y + camHeight;
+    const rawCamZ = player.z - dirZ * camDist;
+
+    const resolved = resolveCameraObstructions(
+      player.x,
+      player.y + 1.45,
+      player.z,
+      rawCamX,
+      rawCamY,
+      rawCamZ,
+      obstacles
+    );
+
+    desiredCamX = resolved.x;
+    desiredCamY = resolved.y;
+    desiredCamZ = resolved.z;
+
+    const lookAhead = isChaseCamera ? 4.4 : 3.5;
+    desiredLookX = player.x + dirX * lookAhead;
+    desiredLookY = player.y + 1.35;
+    desiredLookZ = player.z + dirZ * lookAhead;
+    smoothingSpeed = isChaseCamera ? 6.2 : 5.4;
   } else {
     // MODE 1: Isometric / Orbit Exploration Camera (stays active near objects; 360° swipe + zoom)
     const focus = camState.focusOverride ?? { x: player.x, z: player.z };

@@ -57,6 +57,12 @@ function isSpotClearForNature(
   // Outside South Public District (Workshop, Cafe, Ice Rink, Gift Zone, Wells)
   if (x >= -44 && x <= 44 && z >= 18 && z <= 102) return false;
 
+  // Outside NE Snowball Fight Arena & Toymaker Stall (keeps arena clear for battles)
+  if (x >= 80 && x <= 114 && z >= -52 && z <= -22) return false;
+
+  // Outside Mission 03 Monster Cave clearing near East perimeter wall (303, 96)
+  if (x >= 286 && x <= 315 && z >= 82 && z <= 110) return false;
+
   // Outside every house plot compound
   for (let i = 0; i < houses.length; i++) {
     const p = houses[i].plot;
@@ -68,7 +74,7 @@ function isSpotClearForNature(
   return true;
 }
 
-function generateAllSnowSpaceTrees(
+export function generateAllSnowSpaceTrees(
   houses: SampleResidentHouse[],
   targetCount: number,
   seedBase: number,

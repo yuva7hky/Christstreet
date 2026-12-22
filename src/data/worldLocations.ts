@@ -81,6 +81,30 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     z: 86,
     kind: 'arena',
   },
+  {
+    id: 'snowball_arena',
+    name: 'Toymaker Snowball Fight',
+    description: 'Buy snowballs (6 C) from Elf Toymaker and hit online players for +10 ChristCoins!',
+    x: 96,
+    z: -34,
+    kind: 'arena',
+  },
+  {
+    id: 'bike_race_circuit',
+    name: 'Vice Village Bullet Bike Race',
+    description: 'Solo (vs 4 NPCs) or 2-5 Player street checkpoint race for +150 ChristCoins!',
+    x: -168,
+    z: 73,
+    kind: 'arena',
+  },
+  {
+    id: 'monster_cave',
+    name: 'East Perimeter Ice Cave',
+    description: 'Mysterious rocky cave along the eastern snow perimeter.',
+    x: 303,
+    z: 96,
+    kind: 'landmark',
+  },
 ];
 
 export const STATIC_CIRCLE_COLLIDERS: ColliderCircle[] = [
@@ -134,4 +158,8 @@ export const STATIC_BOX_COLLIDERS: ColliderBox[] = [
   { id: 'bench-s', minX: -1.4, maxX: 1.4, minZ: 6.9, maxZ: 8.3 },
   { id: 'bench-w', minX: -8.3, maxX: -6.9, minZ: -1.4, maxZ: 1.4 },
   { id: 'bench-e', minX: 6.9, maxX: 8.3, minZ: -1.4, maxZ: 1.4 },
+  // Toymaker's Snowball Shop counter & snow-fort cover bunkers (NE snow meadow around 96, -34)
+  { id: 'toymaker-stall', minX: 93.8, maxX: 98.2, minZ: -31.1, maxZ: -28.9 },
+  { id: 'arena-cover-w', minX: 87.2, maxX: 90.4, minZ: -39.8, maxZ: -38.4 },
+  { id: 'arena-cover-e', minX: 101.6, maxX: 104.8, minZ: -38.8, maxZ: -37.4 },
 ];

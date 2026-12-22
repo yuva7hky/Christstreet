@@ -18,6 +18,7 @@ export interface MovementInput {
   cameraBasis?: CameraBasis;
   ridingSpeed?: number | null;
   bikeSteer?: BikeSteerInput;
+  speedMultiplier?: number;
 }
 
 const INV_SQRT2 = Math.SQRT1_2;
@@ -101,9 +102,11 @@ export function stepPlayerMovement(
 
   let maxSpeed: number = input.sprint ? WORLD_CONFIG.runSpeed : WORLD_CONFIG.walkSpeed;
   if (isRiding && input.ridingSpeed) {
-    maxSpeed = input.ridingSpeed * turnSpeedFactor;
+    maxSpeed = input.ridingSpeed * turnSpeedFactor * (input.speedMultiplier ?? 1);
   } else if (isIce) {
     maxSpeed = input.sprint ? 12.8 : 9.8;
+  } else if (input.speedMultiplier !== undefined) {
+    maxSpeed *= input.speedMultiplier;
   }
 
   const targetVx = worldDirX * maxSpeed;

@@ -12,9 +12,16 @@ export function MobileBikeControls({ bikeSteerRef }: MobileBikeControlsProps) {
   const bindHold = (key: keyof BikeSteerInput) => ({
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
+      e.stopPropagation();
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if unsupported
+      }
       bikeSteerRef.current[key] = true;
     },
-    onPointerUp: () => {
+    onPointerUp: (e: React.PointerEvent) => {
+      e.stopPropagation();
       bikeSteerRef.current[key] = false;
     },
     onPointerLeave: () => {
@@ -23,6 +30,9 @@ export function MobileBikeControls({ bikeSteerRef }: MobileBikeControlsProps) {
     onPointerCancel: () => {
       bikeSteerRef.current[key] = false;
     },
+    onTouchStart: (e: React.TouchEvent) => e.stopPropagation(),
+    onTouchMove: (e: React.TouchEvent) => e.stopPropagation(),
+    onTouchEnd: (e: React.TouchEvent) => e.stopPropagation(),
   });
 
   return (

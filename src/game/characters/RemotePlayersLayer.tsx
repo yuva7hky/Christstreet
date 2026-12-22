@@ -193,6 +193,7 @@ interface RemotePlayersLayerProps {
   localResidentId: string;
   localPlayerStateRef: React.MutableRefObject<PlayerRuntimeState>;
   localVehicleKind: VehicleKind | null;
+  hidden?: boolean;
 }
 
 /**
@@ -205,7 +206,9 @@ export function RemotePlayersLayer({
   localResidentId,
   localPlayerStateRef,
   localVehicleKind,
+  hidden = false,
 }: RemotePlayersLayerProps) {
+  if (hidden) return null;
   return (
     <group>
       {remoteIds.map((id) => (

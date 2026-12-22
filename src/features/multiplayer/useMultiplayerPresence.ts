@@ -78,11 +78,11 @@ export function useMultiplayerPresence({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, localMeta?.residentId]);
 
-  // Update presence metadata cleanly when outfit changes
+  // Update presence metadata cleanly when outfit or solo/co-op mission session changes
   useEffect(() => {
     if (!channel || !localMeta) return;
     channel.track(localMeta).catch(() => {});
-  }, [channel, localMeta?.outfitId]);
+  }, [channel, localMeta?.outfitId, localMeta?.inMission, localMeta?.missionSessionId]);
 
   const onlineCount = Math.max(
     localMeta ? 1 : 0,

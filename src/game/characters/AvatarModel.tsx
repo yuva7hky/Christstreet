@@ -16,6 +16,33 @@ interface AvatarModelProps {
   animRef: React.MutableRefObject<AvatarAnimationState>;
   ridingVehicleKind?: VehicleKind | null;
   isPassenger?: boolean;
+  carryingGift?: boolean;
+  holdingSnowball?: boolean;
+  knockdownActive?: boolean;
+}
+
+function CarriedSnowballProp() {
+  return (
+    <mesh position={[0.31, 1.24, 0.28]}>
+      <sphereGeometry args={[0.13, 12, 12]} />
+      <meshStandardMaterial
+        color="#ffffff"
+        emissive="#bae6fd"
+        emissiveIntensity={0.45}
+        roughness={0.3}
+      />
+    </mesh>
+  );
+}
+
+function CarriedGiftProp() {
+  const { scene } = useGLBAsset('/assets/models/npcs/gift-red.glb', 0.44);
+  if (!scene) return null;
+  return (
+    <group position={[0.28, 0.88, 0.34]} rotation={[0.14, 0.35, -0.08]}>
+      <primitive object={scene} />
+    </group>
+  );
 }
 
 type BoneKey =
@@ -56,6 +83,9 @@ export function AvatarModel({
   animRef,
   ridingVehicleKind = null,
   isPassenger = false,
+  carryingGift = false,
+  holdingSnowball = false,
+  knockdownActive = false,
 }: AvatarModelProps) {
   const outfit = getCharacterOutfitById(appearance.outfitId);
   const { scene, animations } = useGLBAsset(outfit.modelUrl, 1.65);
@@ -65,6 +95,7 @@ export function AvatarModel({
   const actionsRef = useRef<Record<string, THREE.AnimationAction>>({});
   const currentClipRef = useRef<string | null>(null);
   const wasSpecialPoseRef = useRef(false);
+  const hipOffsetXRef = useRef<number>(0);
 
   const rideBonesRef = useRef<RideBones>({
     chest: null,
@@ -92,6 +123,17 @@ export function AvatarModel({
 
   useEffect(() => {
     if (!scene) return;
+
+    scene.updateMatrixWorld(true);
+    const hipBone = findBone(scene, 'hips', 'Hips', 'chest');
+    if (hipBone) {
+      const hipWorld = new THREE.Vector3();
+      hipBone.getWorldPosition(hipWorld);
+      scene.worldToLocal(hipWorld);
+      hipOffsetXRef.current = Math.abs(hipWorld.x) > 1e-4 ? -hipWorld.x : 0;
+    } else {
+      hipOffsetXRef.current = 0;
+    }
 
     const bones: RideBones = {
       chest: findBone(scene, 'chest'),
@@ -152,8 +194,9 @@ export function AvatarModel({
     const bones = rideBonesRef.current;
     const restQuats = restQuatsRef.current;
 
-    // Restore rest bone transforms cleanly once when exiting a vehicle
-    if (wasSpecialPoseRef.current && !isSeatedRide) {
+    // Restore rest bone transforms cleanly once when exiting a vehicle or aim pose
+    const needsPose = isSeatedRide || (holdingSnowball && !knockdownActive);
+    if (wasSpecialPoseRef.current && !needsPose) {
       (Object.keys(bones) as BoneKey[]).forEach((key) => {
         const bone = bones[key];
         const rq = restQuats[key];
@@ -162,7 +205,7 @@ export function AvatarModel({
         }
       });
     }
-    wasSpecialPoseRef.current = isSeatedRide;
+    wasSpecialPoseRef.current = needsPose;
 
     if (mixer) {
       currentClipRef.current = syncCharacterClip(
@@ -179,8 +222,26 @@ export function AvatarModel({
         if (bones.chest) bones.chest.rotation.x = 0.14;
         if (bones.upperArmL) bones.upperArmL.rotation.set(0.2, 0, -0.25, 'YXZ');
         if (bones.upperArmR) bones.upperArmR.rotation.set(0.2, 0, 0.25, 'YXZ');
+      } else if (ridingVehicleKind === 'kick-scooter') {
+        if (bones.chest) bones.chest.rotation.x = 0.16;
+        if (bones.upperArmL) bones.upperArmL.rotation.set(1.42, 0, -0.02, 'YXZ');
+        if (bones.lowerArmL) bones.lowerArmL.rotation.set(0.14, 0, 0.04, 'YXZ');
+        if (bones.upperArmR) bones.upperArmR.rotation.set(1.42, 0, 0.02, 'YXZ');
+        if (bones.lowerArmR) bones.lowerArmR.rotation.set(0.14, 0, -0.04, 'YXZ');
+        if (bones.upperLegL && restQuats.upperLegL) {
+          bones.upperLegL.quaternion.copy(restQuats.upperLegL);
+        }
+        if (bones.lowerLegL && restQuats.lowerLegL) {
+          bones.lowerLegL.quaternion.copy(restQuats.lowerLegL);
+        }
+        if (bones.upperLegR && restQuats.upperLegR) {
+          bones.upperLegR.quaternion.copy(restQuats.upperLegR);
+        }
+        if (bones.lowerLegR && restQuats.lowerLegR) {
+          bones.lowerLegR.quaternion.copy(restQuats.lowerLegR);
+        }
       } else {
-        if (bones.chest) bones.chest.rotation.x = 0.32;
+        if (bones.chest) bones.chest.rotation.x = 0.34;
         if (bones.upperArmL) bones.upperArmL.rotation.set(1.56, 0, -0.02, 'YXZ');
         if (bones.lowerArmL) bones.lowerArmL.rotation.set(0.16, 0, 0.04, 'YXZ');
         if (bones.upperArmR) bones.upperArmR.rotation.set(1.56, 0, 0.02, 'YXZ');
@@ -208,26 +269,33 @@ export function AvatarModel({
         bones.upperLegR.quaternion.copy(restQuats.upperLegR).multiply(LEG_DELTA_R);
       }
       if (bones.lowerLegR) bones.lowerLegR.rotation.set(-0.85, 0, 0, 'YXZ');
+    } else if (holdingSnowball && !knockdownActive) {
+      if (bones.upperArmR) bones.upperArmR.rotation.set(1.85, 0, -0.18, 'YXZ');
+      if (bones.lowerArmR) bones.lowerArmR.rotation.set(0.42, 0, -0.12, 'YXZ');
     }
 
     const wrapper = modelWrapperRef.current;
     if (wrapper) {
-      if (isDriving && ridingVehicleKind) {
-        wrapper.position.set(0, 0, VEHICLE_CATALOG[ridingVehicleKind].riderOffsetZ);
-        wrapper.rotation.y = 0;
+      const cx = hipOffsetXRef.current;
+      if (knockdownActive && !isSeatedRide) {
+        wrapper.position.set(cx, 0.25, 0);
+        wrapper.rotation.set(-Math.PI / 2, 0, 0);
+      } else if (isDriving && ridingVehicleKind) {
+        wrapper.position.set(cx, 0, VEHICLE_CATALOG[ridingVehicleKind].riderOffsetZ);
+        wrapper.rotation.set(0, 0, 0);
       } else if (isPassenger) {
-        wrapper.position.set(0, -0.1, 0);
-        wrapper.rotation.y = 0;
+        wrapper.position.set(cx, -0.1, 0);
+        wrapper.rotation.set(0, 0, 0);
       } else if (desiredAnim === 'dance') {
         const t = state.clock.elapsedTime * 7.5;
-        wrapper.position.set(0, Math.abs(Math.sin(t)) * 0.14, 0);
-        wrapper.rotation.y = Math.sin(t * 0.5) * 0.25;
+        wrapper.position.set(cx, Math.abs(Math.sin(t)) * 0.14, 0);
+        wrapper.rotation.set(0, Math.sin(t * 0.5) * 0.25, 0);
       } else if (desiredAnim === 'sit') {
-        wrapper.position.set(0, -0.28, 0);
-        wrapper.rotation.y = 0;
+        wrapper.position.set(cx, -0.28, 0);
+        wrapper.rotation.set(0, 0, 0);
       } else {
-        wrapper.position.set(0, 0, 0);
-        wrapper.rotation.y = 0;
+        wrapper.position.set(cx, 0, 0);
+        wrapper.rotation.set(0, 0, 0);
       }
     }
   });
@@ -248,6 +316,10 @@ export function AvatarModel({
             <capsuleGeometry args={[0.24, 0.7, 4, 8]} />
             <meshStandardMaterial color={outfit.accentColor} roughness={0.8} />
           </mesh>
+        )}
+        {carryingGift && <CarriedGiftProp />}
+        {holdingSnowball && !knockdownActive && !ridingVehicleKind && !isPassenger && (
+          <CarriedSnowballProp />
         )}
       </group>
     </group>

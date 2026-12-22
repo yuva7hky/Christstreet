@@ -1,9 +1,14 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameHUD } from './components/hud/GameHUD';
+import { BikeRaceHUD } from './components/games/BikeRaceHUD';
+import { SnowballHUD } from './components/games/SnowballHUD';
+import { HeistHUD } from './components/missions/HeistHUD';
+import { StolenSleighHUD } from './components/missions/StolenSleighHUD';
 import { LoadingScreen } from './components/ui/LoadingScreen';
 import { WelcomeModal } from './components/ui/WelcomeModal';
 import { getAppEnvironment } from './config/environment';
 import { CAMERA_CONFIG, DEFAULT_AVATAR_APPEARANCE } from './config/gameConfig';
+import { VEHICLE_CATALOG } from './data/bikes';
 import {
   getCharacterOutfitById,
   getRandomCharacterOutfit,
@@ -13,8 +18,16 @@ import { INITIAL_INTERACTABLES } from './data/interactables';
 import { SAMPLE_RESIDENTS } from './data/sampleResidents';
 import { UsernameEntry } from './features/authentication/UsernameEntry';
 import { AvatarCustomizer } from './features/avatar/AvatarCustomizer';
+import { useBikeRaceGame } from './features/games/useBikeRaceGame';
+import { useSnowballFight } from './features/games/useSnowballFight';
 import { InteractionRegistry } from './features/interactions/interactionRegistry';
 import { useInteractionDetector } from './features/interactions/useInteractionDetector';
+import {
+  SLEIGH_WORKSHOP_HOME,
+  type StolenSleighMode,
+} from './features/missions/stolenSleighTypes';
+import { useSantaHeistMission } from './features/missions/useSantaHeistMission';
+import { useStolenSleighMission } from './features/missions/useStolenSleighMission';
 import { MobileBikeControls } from './features/movement/MobileBikeControls';
 import { MobileJoystick } from './features/movement/MobileJoystick';
 import { usePlayerMovement } from './features/movement/usePlayerMovement';
@@ -172,6 +185,7 @@ export function App() {
   }, []);
 
   const ridingSpeedRef = useRef<number | null>(null);
+  const speedMultiplierRef = useRef<number>(1);
 
   const {
     playerStateRef,
@@ -192,7 +206,70 @@ export function App() {
     },
     houses,
     ridingSpeedRef,
+    speedMultiplierRef,
   });
+
+  const isRidingVehicleRef = useRef<boolean>(false);
+  const forceDismountRef = useRef<() => boolean>(() => false);
+
+  const [sleighSessionState, setSleighSessionState] = useState<{
+    active: boolean;
+    mode: StolenSleighMode;
+    sessionId: string | null;
+    suppressKeyE: boolean;
+    freezeControls: boolean;
+  }>({
+    active: false,
+    mode: 'solo',
+    sessionId: null,
+    suppressKeyE: false,
+    freezeControls: false,
+  });
+
+  const [bikeRaceSessionState, setBikeRaceSessionState] = useState<{
+    active: boolean;
+    mode: 'solo' | 'multiplayer';
+    sessionId: string | null;
+    suppressKeyE: boolean;
+    freezeControls: boolean;
+    seatedOnBike: boolean;
+  }>({
+    active: false,
+    mode: 'solo',
+    sessionId: null,
+    suppressKeyE: false,
+    freezeControls: false,
+    seatedOnBike: false,
+  });
+
+  const heist = useSantaHeistMission({
+    residentId: activeResident.residentId,
+    houses,
+    playerStateRef,
+    isRidingVehicleRef,
+    forceDismountVehicleRef: forceDismountRef,
+    teleportPlayer: teleportToSpawn,
+    disabled:
+      loginOpen ||
+      welcomeOpen ||
+      customizerOpen ||
+      sleighSessionState.active ||
+      bikeRaceSessionState.active,
+  });
+
+  const anyPrivateMission =
+    heist.isPrivateMissionActive ||
+    sleighSessionState.active ||
+    bikeRaceSessionState.active;
+  const activeMissionSessionId = heist.isPrivateMissionActive
+    ? `heist-solo-${activeResident.residentId}`
+    : sleighSessionState.active
+      ? sleighSessionState.sessionId
+      : bikeRaceSessionState.sessionId;
+  const hideAllRemotes =
+    heist.isPrivateMissionActive ||
+    (sleighSessionState.active && sleighSessionState.mode === 'solo') ||
+    (bikeRaceSessionState.active && bikeRaceSessionState.mode === 'solo');
 
   // Real-time Multiplayer (Supabase Presence + Remote Interpolation)
   const presenceMeta = useMemo(
@@ -206,6 +283,8 @@ export function App() {
             x: activeResident.plot.spawnX,
             z: activeResident.plot.spawnZ,
             joinedAt: Date.now(),
+            inMission: anyPrivateMission,
+            missionSessionId: activeMissionSessionId,
           }
         : null,
     [
@@ -216,6 +295,8 @@ export function App() {
       activeResident.plot.spawnX,
       activeResident.plot.spawnZ,
       selectedOutfitId,
+      anyPrivateMission,
+      activeMissionSessionId,
     ]
   );
 
@@ -228,6 +309,8 @@ export function App() {
     channel,
     localResidentId: activeResident.residentId,
     onlinePlayers,
+    hideAllRemotePlayers: hideAllRemotes,
+    localMissionSessionId: activeMissionSessionId,
   });
 
   const {
@@ -240,22 +323,195 @@ export function App() {
     stepBikeSystem,
     toggleMountOrDismount,
     togglePassengerRide,
+    forceDismountVehicle,
   } = useBikeSystem({
     playerStateRef,
     ridingSpeedRef,
     remoteMapRef,
+    disabled:
+      loginOpen ||
+      welcomeOpen ||
+      customizerOpen ||
+      heist.shouldFreezePlayerControls ||
+      sleighSessionState.freezeControls ||
+      bikeRaceSessionState.freezeControls,
+    suppressKeyE:
+      heist.nearWorkshopGift ||
+      heist.nearHidingTree ||
+      heist.introOpen ||
+      sleighSessionState.suppressKeyE ||
+      bikeRaceSessionState.suppressKeyE,
+  });
+
+  isRidingVehicleRef.current = Boolean(ridingBike);
+  forceDismountRef.current = forceDismountVehicle;
+
+  const snowball = useSnowballFight({
+    channel,
+    residentId: activeResident.residentId,
+    username: activeResident.username,
+    houses,
+    playerStateRef,
+    remoteMapRef,
+    isRidingVehicle: Boolean(ridingBike) || Boolean(passengerDriver),
+    isInHeistMission: anyPrivateMission,
+    coinsBalance: heist.coinsBalance,
+    onBalanceChange: heist.setCoinsBalance,
     disabled: loginOpen || welcomeOpen || customizerOpen,
   });
+
+  const stolenSleigh = useStolenSleighMission({
+    worldChannel: channel,
+    residentId: activeResident.residentId,
+    username: activeResident.username,
+    outfitId: selectedOutfitId,
+    houses,
+    onlinePlayers,
+    remoteMapRef,
+    playerStateRef,
+    ridingSpeedRef,
+    isOtherMissionActive:
+      heist.isPrivateMissionActive ||
+      snowball.snowballEquipped ||
+      bikeRaceSessionState.active,
+    isRidingBike: Boolean(ridingBike) || Boolean(passengerDriver),
+    forceDismountBike: forceDismountVehicle,
+    onBalanceChange: heist.setCoinsBalance,
+    disabled: loginOpen || welcomeOpen || customizerOpen,
+  });
+
+  const bikeRace = useBikeRaceGame({
+    worldChannel: channel,
+    residentId: activeResident.residentId,
+    username: activeResident.username,
+    outfitId: selectedOutfitId,
+    onlinePlayers,
+    remoteMapRef,
+    playerStateRef,
+    ridingSpeedRef,
+    speedMultiplierRef,
+    isOtherMissionActive:
+      heist.isPrivateMissionActive ||
+      snowball.snowballEquipped ||
+      sleighSessionState.active,
+    isRidingVillageBike: Boolean(ridingBike) || Boolean(passengerDriver),
+    forceDismountVillageBike: forceDismountVehicle,
+    onBalanceChange: heist.setCoinsBalance,
+    disabled: loginOpen || welcomeOpen || customizerOpen,
+  });
+
+  useEffect(() => {
+    const nextSuppressE =
+      bikeRace.isMissionActive ||
+      (bikeRace.phase === 'IDLE' && bikeRace.nearPortal) ||
+      bikeRace.phase === 'MISSION_PREVIEW' ||
+      bikeRace.phase === 'PARTY_LOBBY';
+
+    setBikeRaceSessionState((prev) => {
+      const nextSession =
+        bikeRace.mode === 'multiplayer' && bikeRace.isMissionActive
+          ? bikeRace.raceSessionId ?? `race-mp-${bikeRace.hostResidentId ?? 'party'}`
+          : bikeRace.isPrivateSoloActive
+            ? `race-solo-${activeResident.residentId}`
+            : null;
+      if (
+        prev.active === bikeRace.isMissionActive &&
+        prev.mode === bikeRace.mode &&
+        prev.sessionId === nextSession &&
+        prev.suppressKeyE === nextSuppressE &&
+        prev.freezeControls === bikeRace.shouldFreezeControls &&
+        prev.seatedOnBike === bikeRace.isSeatedOnRaceBike
+      ) {
+        return prev;
+      }
+      return {
+        active: bikeRace.isMissionActive,
+        mode: bikeRace.mode,
+        sessionId: nextSession,
+        suppressKeyE: nextSuppressE,
+        freezeControls: bikeRace.shouldFreezeControls,
+        seatedOnBike: bikeRace.isSeatedOnRaceBike,
+      };
+    });
+  }, [
+    activeResident.residentId,
+    bikeRace.hostResidentId,
+    bikeRace.raceSessionId,
+    bikeRace.isMissionActive,
+    bikeRace.isPrivateSoloActive,
+    bikeRace.isSeatedOnRaceBike,
+    bikeRace.mode,
+    bikeRace.nearPortal,
+    bikeRace.phase,
+    bikeRace.shouldFreezeControls,
+  ]);
+
+  useEffect(() => {
+    const nextSuppressE =
+      (stolenSleigh.phase === 'IDLE' && stolenSleigh.nearStartRing) ||
+      stolenSleigh.nearCaveOrParkedSleigh ||
+      stolenSleigh.isDrivingSleigh ||
+      stolenSleigh.isSleighPassenger ||
+      stolenSleigh.phase === 'MISSION_PREVIEW' ||
+      stolenSleigh.phase === 'PARTY_LOBBY';
+
+    setSleighSessionState((prev) => {
+      if (
+        prev.active === stolenSleigh.isPrivateMissionActive &&
+        prev.mode === stolenSleigh.mode &&
+        prev.sessionId === stolenSleigh.missionSessionId &&
+        prev.suppressKeyE === nextSuppressE &&
+        prev.freezeControls === stolenSleigh.shouldFreezeControls
+      ) {
+        return prev;
+      }
+      return {
+        active: stolenSleigh.isPrivateMissionActive,
+        mode: stolenSleigh.mode,
+        sessionId: stolenSleigh.missionSessionId,
+        suppressKeyE: nextSuppressE,
+        freezeControls: stolenSleigh.shouldFreezeControls,
+      };
+    });
+  }, [
+    stolenSleigh.isPrivateMissionActive,
+    stolenSleigh.mode,
+    stolenSleigh.missionSessionId,
+    stolenSleigh.nearStartRing,
+    stolenSleigh.nearCaveOrParkedSleigh,
+    stolenSleigh.isDrivingSleigh,
+    stolenSleigh.isSleighPassenger,
+    stolenSleigh.phase,
+    stolenSleigh.shouldFreezeControls,
+  ]);
+
+  const effectiveRidingBike = useMemo(
+    () =>
+      ridingBike ??
+      (bikeRace.isSeatedOnRaceBike
+        ? {
+            instanceId: 'bike-race-bullet-local',
+            kind: 'motorcycle' as const,
+            x: playerStateRef.current.x,
+            y: playerStateRef.current.y,
+            z: playerStateRef.current.z,
+            rotY: playerStateRef.current.rotY,
+            originSpotId: null,
+            abandoned: false,
+          }
+        : null),
+    [bikeRace.isSeatedOnRaceBike, playerStateRef, ridingBike]
+  );
 
   const { sendChatBroadcast } = usePlayerBroadcast({
     channel,
     residentId: activeResident.residentId,
     username: activeResident.username,
     outfitId: selectedOutfitId,
-    vehicleKind: ridingBike?.kind ?? null,
+    vehicleKind: effectiveRidingBike?.kind ?? null,
     passengerOf: passengerDriver?.residentId ?? null,
     playerStateRef,
-    enabled: isLoggedIn,
+    enabled: isLoggedIn && !hideAllRemotes,
   });
 
   const [localChatMessage, setLocalChatMessage] = useState<string | null>(null);
@@ -288,11 +544,43 @@ export function App() {
 
   const handleStepPlayer = useCallback(
     (dt: number) => {
-      if (!passengerDriver) {
+      heist.stepMissionFrame(dt);
+      snowball.stepSnowballFrame(dt);
+      stolenSleigh.stepStolenSleighFrame(dt);
+      bikeRace.stepBikeRaceFrame(dt);
+      const frozen =
+        heist.shouldFreezePlayerControls ||
+        heist.isPlayerStunned ||
+        stolenSleigh.shouldFreezeControls ||
+        stolenSleigh.isPlayerStunned ||
+        bikeRace.shouldFreezeControls;
+      if (frozen) {
+        stopAutoRun();
+      }
+      if (stolenSleigh.isDrivingSleigh) {
+        riderOffsetYRef.current = 0.38;
+      } else if (stolenSleigh.isSleighPassenger) {
+        riderOffsetYRef.current = 0.48;
+      } else if (bikeRace.isSeatedOnRaceBike) {
+        riderOffsetYRef.current = VEHICLE_CATALOG.motorcycle.riderOffsetY;
+      } else if (!ridingBike && !passengerDriver) {
+        riderOffsetYRef.current = 0;
+      }
+      if (!passengerDriver && !stolenSleigh.isSleighPassenger && !frozen) {
         stepFrame(dt);
       }
     },
-    [passengerDriver, stepFrame]
+    [
+      heist,
+      snowball,
+      stolenSleigh,
+      bikeRace,
+      passengerDriver,
+      ridingBike,
+      riderOffsetYRef,
+      stepFrame,
+      stopAutoRun,
+    ]
   );
 
   useEffect(() => {
@@ -345,8 +633,25 @@ export function App() {
   } = useInteractionDetector({
     registry: interactionRegistry,
     playerStateRef,
-    disabled: loginOpen || welcomeOpen || customizerOpen,
-    suppressKeyE: Boolean(ridingBike || nearbyBike || passengerDriver || nearbyDriver),
+    disabled:
+      loginOpen ||
+      welcomeOpen ||
+      customizerOpen ||
+      anyPrivateMission ||
+      heist.introOpen ||
+      stolenSleigh.phase === 'MISSION_PREVIEW' ||
+      stolenSleigh.phase === 'PARTY_LOBBY',
+    suppressKeyE: Boolean(
+      ridingBike ||
+        nearbyBike ||
+        passengerDriver ||
+        nearbyDriver ||
+        heist.nearWorkshopGift ||
+        heist.nearHidingTree ||
+        heist.introOpen ||
+        snowball.nearToymakerStall ||
+        sleighSessionState.suppressKeyE
+    ),
   });
 
   // Auto-dismiss status toast cleanly
@@ -470,7 +775,7 @@ export function App() {
           playerStateRef={playerStateRef}
           riderOffsetYRef={riderOffsetYRef}
           parkedBikes={parkedBikes}
-          ridingBike={ridingBike}
+          ridingBike={effectiveRidingBike}
           isPassenger={Boolean(passengerDriver)}
           localChatMessage={localChatMessage}
           onStepBikes={stepBikeSystem}
@@ -483,6 +788,44 @@ export function App() {
           focusTarget={focusTarget}
           zoom={zoom}
           onZoomChange={setZoom}
+          heistPhase={heist.phase}
+          heistRuntimeRef={heist.runtimeRef}
+          hidingTree={heist.hidingTree}
+          isPrivateMissionActive={heist.isPrivateMissionActive}
+          isCarryingGift={heist.isCarryingGift}
+          isKnockedDown={heist.isKnockedDown || stolenSleigh.isKnockedDown}
+          isChaseCamera={heist.isChaseCameraActive || stolenSleigh.isChaseCameraActive}
+          isCinematic={heist.isCinematicActive}
+          holdingSnowball={snowball.snowballEquipped}
+          snowballAimRef={snowball.aimRef}
+          snowballFlightsRef={snowball.flightsRef}
+          snowballBurstsRef={snowball.burstsRef}
+          snowballTargetsRef={snowball.targetsRef}
+          onSnowballThrow={snowball.throwEquippedSnowball}
+          sleighPhase={stolenSleigh.phase}
+          sleighRuntimeRef={stolenSleigh.runtimeRef}
+          showPinkSleighRing={
+            !heist.isPrivateMissionActive &&
+            !snowball.snowballEquipped &&
+            stolenSleigh.phase === 'IDLE'
+          }
+          hideStolenSleigh={stolenSleigh.isPrivateMissionActive}
+          isSleighCinematic={stolenSleigh.isCinematicActive}
+          isDrivingSleigh={stolenSleigh.isDrivingSleigh}
+          isSleighRearDefenderAim={
+            stolenSleigh.isSleighPassenger &&
+            stolenSleigh.defenderAmmo > 0 &&
+            stolenSleigh.phase === 'ESCAPING_TO_WORKSHOP'
+          }
+          sleighDefenderAimRef={stolenSleigh.defenderAimRef}
+          sleighDefenderShotsRef={stolenSleigh.defenderShotsRef}
+          sleighDefenderSplashesRef={stolenSleigh.defenderSplashesRef}
+          onSleighDefenderThrow={stolenSleigh.throwDefenderSnowball}
+          bikeRacePhase={bikeRace.phase}
+          bikeRaceCheckpointIndex={bikeRace.checkpointIndex}
+          bikeRaceParticipants={bikeRace.participants}
+          bikeRaceRuntimeRef={bikeRace.runtimeRef}
+          hideRemotePlayers={hideAllRemotes}
         />
       </Suspense>
 
@@ -527,13 +870,156 @@ export function App() {
         playerStateRef={playerStateRef}
         remoteMapRef={remoteMapRef}
         localResident={activeResident}
+        isMissionActive={anyPrivateMission}
+        suppressVillagePrompts={
+          heist.nearWorkshopGift ||
+          snowball.nearToymakerStall ||
+          (stolenSleigh.phase === 'IDLE' && stolenSleigh.nearStartRing) ||
+          (bikeRace.phase === 'IDLE' && bikeRace.nearPortal) ||
+          anyPrivateMission
+        }
+        missionTarget={
+          heist.isPrivateMissionActive && heist.hidingTree
+            ? { x: heist.hidingTree.x, z: heist.hidingTree.z }
+            : stolenSleigh.isPrivateMissionActive
+              ? stolenSleigh.phase === 'ESCAPING_TO_WORKSHOP' ||
+                stolenSleigh.phase === 'SLEIGH_RESCUED'
+                ? { x: SLEIGH_WORKSHOP_HOME.x, z: SLEIGH_WORKSHOP_HOME.z }
+                : {
+                    x: stolenSleigh.runtimeRef.current.sleighX,
+                    z: stolenSleigh.runtimeRef.current.sleighZ,
+                  }
+              : bikeRace.isMissionActive && bikeRace.activeCheckpoint
+                ? { x: bikeRace.activeCheckpoint.x, z: bikeRace.activeCheckpoint.z }
+                : null
+        }
+        coinsBalance={heist.coinsBalance}
+      />
+
+      <HeistHUD
+        phase={heist.phase}
+        introOpen={heist.introOpen}
+        timeLeftSeconds={heist.timeLeftSeconds}
+        headStartDigit={heist.headStartDigit}
+        chancesLeft={heist.chancesLeft}
+        graceSecondsLeft={heist.graceSecondsLeft}
+        failReason={heist.failReason}
+        nearWorkshopGift={heist.nearWorkshopGift}
+        nearHidingTree={heist.nearHidingTree}
+        hidingTree={heist.hidingTree}
+        alertBanner={heist.alertBanner}
+        coinsBalance={heist.coinsBalance}
+        lastAwardedCoins={heist.lastAwardedCoins}
+        rewardStatusNote={heist.rewardStatusNote}
+        showMobileControls={showMobileControls}
+        onOpenIntro={heist.openMissionIntro}
+        onCloseIntro={heist.closeMissionIntro}
+        onStartHeist={heist.beginHeistFromGiftSpot}
+        onHideAtTree={heist.triggerHideAtTree}
+        onRetry={heist.retryMission}
+        onExitToVillage={heist.exitMissionToVillage}
+      />
+
+      <SnowballHUD
+        snowballAmmo={snowball.snowballAmmo}
+        snowballEquipped={snowball.snowballEquipped}
+        nearToymakerStall={snowball.nearToymakerStall}
+        buyingBusy={snowball.buyingBusy}
+        snowBanner={snowball.snowBanner}
+        lockedTargetName={snowball.lockedTargetName}
+        frozenDamageActive={snowball.frozenDamageActive}
+        coinsBalance={heist.coinsBalance}
+        showMobileControls={showMobileControls}
+        isInHeistMission={anyPrivateMission}
+        aimRef={snowball.aimRef}
+        onBuySnowball={(c) => void snowball.handleBuySnowball(c)}
+        onToggleEquip={snowball.toggleEquipSnowball}
+        onCancelAim={snowball.unequipSnowball}
+        onThrow={() => void snowball.throwEquippedSnowball()}
+      />
+
+      <StolenSleighHUD
+        phase={stolenSleigh.phase}
+        mode={stolenSleigh.mode}
+        nearStartRing={stolenSleigh.nearStartRing}
+        nearCaveOrParkedSleigh={stolenSleigh.nearCaveOrParkedSleigh}
+        driverTaken={stolenSleigh.driverTaken}
+        passengerTaken={stolenSleigh.passengerTaken}
+        isDrivingSleigh={stolenSleigh.isDrivingSleigh}
+        isSleighPassenger={stolenSleigh.isSleighPassenger}
+        reboardSecondsLeft={stolenSleigh.reboardSecondsLeft}
+        defenderAmmo={stolenSleigh.defenderAmmo}
+        monsterHp={stolenSleigh.monsterHp}
+        monsterLocked={stolenSleigh.monsterLocked}
+        objectiveText={stolenSleigh.objectiveText}
+        alertBanner={stolenSleigh.alertBanner}
+        coinsBalance={heist.coinsBalance}
+        lastAwardedCoins={stolenSleigh.lastAwardedCoins}
+        partyMembers={stolenSleigh.partyMembers}
+        eligibleCoopFriends={stolenSleigh.eligibleCoopFriends}
+        incomingInvite={stolenSleigh.incomingInvite}
+        partnerDisconnectedNotice={stolenSleigh.partnerDisconnectedNotice}
+        isHost={stolenSleigh.isHost}
+        showMobileControls={showMobileControls}
+        defenderAimRef={stolenSleigh.defenderAimRef}
+        onOpenPreview={stolenSleigh.openMissionPreview}
+        onClosePreview={stolenSleigh.closeMissionPreview}
+        onStartSolo={stolenSleigh.startSoloMission}
+        onOpenCoopLobby={stolenSleigh.enterCoopLobbyAsHost}
+        onInviteFriend={stolenSleigh.sendCoopInvite}
+        onAcceptInvite={stolenSleigh.acceptIncomingInvite}
+        onDeclineInvite={stolenSleigh.declineIncomingInvite}
+        onLaunchCoop={stolenSleigh.launchCoopMission}
+        onBoardSeat={stolenSleigh.boardSleighAs}
+        onDismountSleigh={stolenSleigh.dismountSleigh}
+        onDefenderThrow={stolenSleigh.throwDefenderSnowball}
+        onExitToVillage={stolenSleigh.exitMissionToVillage}
+      />
+
+      <BikeRaceHUD
+        phase={bikeRace.phase}
+        mode={bikeRace.mode}
+        nearPortal={bikeRace.nearPortal}
+        nearGridBikeSlot={bikeRace.nearGridBikeSlot}
+        isSeatedOnRaceBike={bikeRace.isSeatedOnRaceBike}
+        countdownDigit={bikeRace.countdownDigit}
+        timeLeftSeconds={bikeRace.timeLeftSeconds}
+        checkpointIndex={bikeRace.checkpointIndex}
+        totalCheckpoints={bikeRace.totalCheckpoints}
+        rankLabel={bikeRace.rankLabel}
+        totalRacers={bikeRace.totalRacers}
+        bumpNotice={bikeRace.bumpNotice}
+        resultSubtitle={bikeRace.resultSubtitle}
+        alertBanner={bikeRace.alertBanner}
+        coinsBalance={heist.coinsBalance}
+        participants={bikeRace.participants}
+        invitedIds={bikeRace.invitedIds}
+        onlinePlayers={bikeRace.onlinePlayers}
+        localResidentId={activeResident.residentId}
+        hostResidentId={bikeRace.hostResidentId}
+        pendingInvite={bikeRace.pendingInvite}
+        showMobileControls={showMobileControls}
+        onOpenModal={bikeRace.openMissionModal}
+        onCloseModal={bikeRace.closeMissionModal}
+        onStartSolo={() => void bikeRace.startSoloRace()}
+        onOpenMultiplayerLobby={bikeRace.openMultiplayerLobby}
+        onInviteFriend={bikeRace.inviteFriendToRace}
+        onLaunchMultiplayerGrid={() => void bikeRace.launchMultiplayerGrid()}
+        onBoardGridBike={bikeRace.boardNearestGridBike}
+        onAcceptInvite={bikeRace.acceptInvite}
+        onDeclineInvite={bikeRace.declineInvite}
+        onQuit={bikeRace.quitBikeRace}
       />
 
       {showMobileControls &&
         !loginOpen &&
         !welcomeOpen &&
         !passengerDriver &&
-        (ridingBike ? (
+        !stolenSleigh.isSleighPassenger &&
+        !heist.shouldFreezePlayerControls &&
+        !stolenSleigh.shouldFreezeControls &&
+        !bikeRace.shouldFreezeControls &&
+        (effectiveRidingBike || stolenSleigh.isDrivingSleigh ? (
           <MobileBikeControls bikeSteerRef={bikeSteerRef} />
         ) : (
           <MobileJoystick

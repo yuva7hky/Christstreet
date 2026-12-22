@@ -30,6 +30,16 @@ function ParkedBikeMesh({ bike }: { bike: ActiveWorldBike }) {
   );
 }
 
+function findPartBySuffix(root: THREE.Object3D, suffix: string): THREE.Object3D | null {
+  let match: THREE.Object3D | null = null;
+  root.traverse((obj) => {
+    if (!match && obj.name && obj.name.endsWith(suffix)) {
+      match = obj;
+    }
+  });
+  return match;
+}
+
 function ActiveRiddenBikeMesh({
   bike,
   playerStateRef,
@@ -42,13 +52,62 @@ function ActiveRiddenBikeMesh({
     maxFootprintXZ: spec.maxFootprintXZ,
   });
   const groupRef = useRef<THREE.Group>(null);
+  const prevRotYRef = useRef<number>(playerStateRef.current.rotY);
+  const steerAngleRef = useRef<number>(0);
 
-  useFrame(() => {
+  const parts = useMemo(() => {
+    if (!scene) return null;
+    return {
+      steering:
+        findPartBySuffix(scene, '_steering') ??
+        findPartBySuffix(scene, '_handlebar'),
+      frontWheel: findPartBySuffix(scene, '_wheel_front'),
+      rearWheel: findPartBySuffix(scene, '_wheel_rear'),
+      skiL: findPartBySuffix(scene, '_ski_l'),
+      skiR: findPartBySuffix(scene, '_ski_r'),
+    };
+  }, [scene]);
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
     const g = groupRef.current;
     if (!g) return;
     const p = playerStateRef.current;
+
     g.position.set(p.x, p.y, p.z);
     g.rotation.y = p.rotY + spec.extraRotY;
+
+    // Derive angular steering velocity for authentic left/right handlebar & front wheel turns
+    let dyaw = ((p.rotY - prevRotYRef.current + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    prevRotYRef.current = p.rotY;
+
+    const angularVel = dt > 1e-4 ? dyaw / dt : 0;
+    const targetSteer = Math.max(-0.46, Math.min(0.46, angularVel * 0.24));
+    steerAngleRef.current += (targetSteer - steerAngleRef.current) * Math.min(1, dt * 11);
+
+    if (parts) {
+      const sa = steerAngleRef.current;
+      if (parts.steering) {
+        parts.steering.rotation.y = sa;
+      }
+      if (parts.frontWheel) {
+        parts.frontWheel.rotation.order = 'YXZ';
+        parts.frontWheel.rotation.y = sa;
+      }
+      if (parts.skiL) parts.skiL.rotation.y = sa;
+      if (parts.skiR) parts.skiR.rotation.y = sa;
+
+      // Spin wheels cleanly proportional to travel velocity along facing direction
+      const forwardSpeed =
+        p.vx * Math.sin(p.rotY) + p.vz * Math.cos(p.rotY);
+      const wheelSpinDelta = forwardSpeed * dt * 2.4;
+      if (parts.frontWheel) parts.frontWheel.rotation.x += wheelSpinDelta;
+      if (parts.rearWheel) parts.rearWheel.rotation.x += wheelSpinDelta;
+    }
+
+    // Subtle chassis lean into turns
+    g.rotation.z = steerAngleRef.current * 0.16;
   });
 
   return (

@@ -342,3 +342,46 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.register_new_follower(text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.save_resident_outfit(uuid, text) TO anon, authenticated;
+
+-- =============================================================================
+-- GAME 01: SANTA'S GIFT HEIST — CHRISTCOINS WALLET & SERVER-VALIDATED ATTEMPTS
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS public.resident_wallets (
+  resident_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  balance integer NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.heist_attempts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  resident_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  hiding_tree_id text NOT NULL,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'completed', 'failed')),
+  started_at timestamptz NOT NULL DEFAULT now(),
+  completed_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS public.coin_transactions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  resident_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  attempt_id uuid UNIQUE REFERENCES public.heist_attempts(id) ON DELETE SET NULL,
+  mission_type text NOT NULL DEFAULT 'santas_gift_heist',
+  amount integer NOT NULL CHECK (amount > 0),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.resident_wallets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.heist_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.coin_transactions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read resident_wallets" ON public.resident_wallets;
+CREATE POLICY "Public read resident_wallets"
+  ON public.resident_wallets FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Public read coin_transactions" ON public.coin_transactions;
+CREATE POLICY "Public read coin_transactions"
+  ON public.coin_transactions FOR SELECT
+  USING (true);
+
+-- See supabase/migrations/20261217_game01_christ_coins.sql for full RPC definitions.

@@ -12,6 +12,7 @@ import type {
   SampleResidentHouse,
 } from '../../types/game';
 import { Button } from '../ui/Button';
+import { AnimatedCoinCounter } from '../ui/AnimatedCoinCounter';
 import { GameMenu } from './GameMenu';
 import { InteractionModal, InteractionPrompt } from './InteractionPrompt';
 import { PlayerProfileCard } from './PlayerProfileCard';
@@ -57,6 +58,10 @@ interface GameHUDProps {
   playerStateRef: MutableRefObject<PlayerRuntimeState>;
   remoteMapRef: MutableRefObject<Map<string, RemotePlayerRuntime>>;
   localResident: SampleResidentHouse;
+  isMissionActive?: boolean;
+  suppressVillagePrompts?: boolean;
+  missionTarget?: { x: number; z: number } | null;
+  coinsBalance?: number;
 }
 
 export function GameHUD({
@@ -100,6 +105,10 @@ export function GameHUD({
   playerStateRef,
   remoteMapRef,
   localResident,
+  isMissionActive = false,
+  suppressVillagePrompts = false,
+  missionTarget = null,
+  coinsBalance = 0,
 }: GameHUDProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -124,28 +133,39 @@ export function GameHUD({
             remoteMapRef={remoteMapRef}
             houses={houses}
             localResident={localResident}
+            isMissionActive={isMissionActive}
+            missionTarget={missionTarget}
           />
-          <PlayerProfileCard
-            username={username}
-            plotId={plotId}
-            outfitName={outfitName}
-            onOpenCustomizer={onOpenCustomizer}
-            onReturnHome={onReturnHome}
-            onFocusPlaza={() => onFocusLocation(0, 0, 'Central Christmas Plaza')}
-            isFocusingLandmark={Boolean(focusLabel)}
-            onReturnCameraToPlayer={onResetCamera}
-          />
+          {!isMissionActive && (
+            <PlayerProfileCard
+              username={username}
+              plotId={plotId}
+              outfitName={outfitName}
+              onOpenCustomizer={onOpenCustomizer}
+              onReturnHome={onReturnHome}
+              onFocusPlaza={() => onFocusLocation(0, 0, 'Central Christmas Plaza')}
+              isFocusingLandmark={Boolean(focusLabel)}
+              onReturnCameraToPlayer={onResetCamera}
+            />
+          )}
         </div>
 
-        <div className="pointer-events-auto flex flex-col items-end gap-1.5">
-          {/* Online Counter + Small Top-Right Door Exit Icon */}
-          <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-[#060f22]/95 px-3 py-1.5 text-xs font-bold text-white shadow-lg md:backdrop-blur-md">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-              <span>
-                Online: <span className="text-emerald-300">{onlineCount}</span> / {totalResidents}
-              </span>
-            </div>
+        {!isMissionActive && (
+          <div className="pointer-events-auto flex flex-col items-end gap-1.5">
+            {/* ChristCoins Balance + Online Counter + Small Top-Right Door Exit Icon */}
+            <div className="flex items-center gap-1.5">
+              <div
+                title="ChristCoins Balance"
+                className="flex items-center gap-1.5 rounded-xl border border-amber-300/65 bg-[#060f22]/95 px-2.5 py-1.5 text-xs font-extrabold text-amber-200 shadow-lg md:backdrop-blur-md"
+              >
+                <AnimatedCoinCounter value={coinsBalance} />
+              </div>
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-[#060f22]/95 px-3 py-1.5 text-xs font-bold text-white shadow-lg md:backdrop-blur-md">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                <span>
+                  Online: <span className="text-emerald-300">{onlineCount}</span> / {totalResidents}
+                </span>
+              </div>
             <button
               type="button"
               onClick={onOpenLogin}
@@ -213,10 +233,12 @@ export function GameHUD({
             </button>
           </div>
         </div>
+        )}
       </div>
 
       {/* Left-Corner Message Button + Quick Overhead Chat Input */}
-      <div className="pointer-events-auto fixed left-2.5 top-[92px] z-30 flex items-center gap-2 sm:left-3.5 sm:top-[116px]">
+      {!isMissionActive && (
+        <div className="pointer-events-auto fixed left-2.5 top-[92px] z-30 flex items-center gap-2 sm:left-3.5 sm:top-[116px]">
         <button
           type="button"
           onClick={() => setChatOpen((prev) => !prev)}
@@ -261,7 +283,8 @@ export function GameHUD({
             </button>
           </form>
         )}
-      </div>
+        </div>
+      )}
 
       {/* Clear High-Contrast Toast / Status Message */}
       {statusToast && (
@@ -330,6 +353,7 @@ export function GameHUD({
             </button>
           ) : (
             !activeInteraction &&
+            !suppressVillagePrompts &&
             promptTarget && (
               <button
                 type="button"
@@ -382,7 +406,8 @@ export function GameHUD({
               </Button>
             </div>
           ) : (
-            !activeInteraction && (
+            !activeInteraction &&
+            !suppressVillagePrompts && (
               <InteractionPrompt target={promptTarget} onInteract={onInteract} />
             )
           )}

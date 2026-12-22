@@ -1,6 +1,21 @@
 import { Suspense, useEffect, useMemo } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { CAMERA_CONFIG, QUALITY_PRESETS } from '../../config/gameConfig';
+import type { SnowballAimState } from '../../features/games/useSnowballFight';
+import type {
+  PracticeSnowTarget,
+  SnowballFlightState,
+  SnowballImpactBurst,
+} from '../../features/games/snowballTypes';
+import type {
+  HeistPhase,
+  HeistRuntimeState,
+  HidingTreeSpot,
+} from '../../features/missions/heistTypes';
+import type {
+  StolenSleighPhase,
+  StolenSleighRuntimeState,
+} from '../../features/missions/stolenSleighTypes';
 import type { RemotePlayerRuntime } from '../../features/multiplayer/multiplayerTypes';
 import type { ActiveWorldBike } from '../../features/vehicles/useBikeSystem';
 import type {
@@ -20,7 +35,11 @@ import { NatureWilderness } from '../environment/NatureWilderness';
 import { RoamingNPCs } from '../environment/RoamingNPCs';
 import { StreetBikes } from '../environment/StreetBikes';
 import { StreetLamps } from '../environment/StreetLamps';
+import { BikeRaceLayer } from '../games/BikeRaceLayer';
+import { SnowballArenaLayer } from '../games/SnowballArenaLayer';
 import { HousesInstanced } from '../houses/HousesInstanced';
+import { SantaHeistLayer } from '../missions/SantaHeistLayer';
+import { StolenSleighLayer } from '../missions/StolenSleighLayer';
 import { buildCameraObstacles } from '../physics/collision';
 import { Snowfall } from './Snowfall';
 import { WorldBounds } from './WorldBounds';
@@ -49,6 +68,42 @@ interface ChristmasWorldProps {
   focusTarget: { x: number; z: number } | null;
   zoom: number;
   onZoomChange: (zoom: number) => void;
+  heistPhase: HeistPhase;
+  heistRuntimeRef: React.MutableRefObject<HeistRuntimeState>;
+  hidingTree: HidingTreeSpot | null;
+  isPrivateMissionActive: boolean;
+  isCarryingGift: boolean;
+  isKnockedDown: boolean;
+  isChaseCamera: boolean;
+  isCinematic: boolean;
+  holdingSnowball: boolean;
+  snowballAimRef: React.MutableRefObject<SnowballAimState>;
+  snowballFlightsRef: React.MutableRefObject<SnowballFlightState[]>;
+  snowballBurstsRef: React.MutableRefObject<SnowballImpactBurst[]>;
+  snowballTargetsRef: React.MutableRefObject<PracticeSnowTarget[]>;
+  onSnowballThrow: () => void;
+  sleighPhase: StolenSleighPhase;
+  sleighRuntimeRef: React.MutableRefObject<StolenSleighRuntimeState>;
+  showPinkSleighRing: boolean;
+  hideStolenSleigh: boolean;
+  isSleighCinematic: boolean;
+  isDrivingSleigh: boolean;
+  isSleighRearDefenderAim: boolean;
+  sleighDefenderAimRef: React.MutableRefObject<SnowballAimState>;
+  sleighDefenderShotsRef: React.MutableRefObject<
+    import('../../features/missions/stolenSleighTypes').DefenderSnowballShot[]
+  >;
+  sleighDefenderSplashesRef: React.MutableRefObject<
+    import('../../features/missions/stolenSleighTypes').DefenderSnowSplash[]
+  >;
+  onSleighDefenderThrow: () => void;
+  bikeRacePhase: import('../../features/games/bikeRaceTypes').BikeRacePhase;
+  bikeRaceCheckpointIndex: number;
+  bikeRaceParticipants: import('../../features/games/bikeRaceTypes').RaceParticipantInfo[];
+  bikeRaceRuntimeRef: React.MutableRefObject<
+    import('../../features/games/bikeRaceTypes').BikeRaceRuntimeState
+  >;
+  hideRemotePlayers: boolean;
 }
 
 function CameraFarSync({ far }: { far: number }) {
@@ -86,6 +141,36 @@ export function ChristmasWorld({
   focusTarget,
   zoom,
   onZoomChange,
+  heistPhase,
+  heistRuntimeRef,
+  hidingTree,
+  isPrivateMissionActive,
+  isCarryingGift,
+  isKnockedDown,
+  isChaseCamera,
+  isCinematic,
+  holdingSnowball,
+  snowballAimRef,
+  snowballFlightsRef,
+  snowballBurstsRef,
+  snowballTargetsRef,
+  onSnowballThrow,
+  sleighPhase,
+  sleighRuntimeRef,
+  showPinkSleighRing,
+  hideStolenSleigh,
+  isSleighCinematic,
+  isDrivingSleigh,
+  isSleighRearDefenderAim,
+  sleighDefenderAimRef,
+  sleighDefenderShotsRef,
+  sleighDefenderSplashesRef,
+  onSleighDefenderThrow,
+  bikeRacePhase,
+  bikeRaceCheckpointIndex,
+  bikeRaceParticipants,
+  bikeRaceRuntimeRef,
+  hideRemotePlayers,
 }: ChristmasWorldProps) {
   const preset = QUALITY_PRESETS[quality];
   const cameraObstacles = useMemo(() => buildCameraObstacles(houses), [houses]);
@@ -127,6 +212,39 @@ export function ChristmasWorld({
         <Decorations
           playerStateRef={playerStateRef}
           renderRadius={preset.npcRenderRadius}
+          hideHeistActors={isPrivateMissionActive}
+          hideStolenSleigh={hideStolenSleigh}
+        />
+        <SantaHeistLayer
+          phase={heistPhase}
+          runtimeRef={heistRuntimeRef}
+          hidingTree={hidingTree}
+        />
+        <StolenSleighLayer
+          playerStateRef={playerStateRef}
+          renderRadius={preset.npcRenderRadius}
+          phase={sleighPhase}
+          runtimeRef={sleighRuntimeRef}
+          showPinkStartRing={showPinkSleighRing}
+          defenderAimRef={sleighDefenderAimRef}
+          defenderShotsRef={sleighDefenderShotsRef}
+          defenderSplashesRef={sleighDefenderSplashesRef}
+        />
+        <SnowballArenaLayer
+          playerStateRef={playerStateRef}
+          renderRadius={preset.npcRenderRadius}
+          aimRef={snowballAimRef}
+          flightsRef={snowballFlightsRef}
+          burstsRef={snowballBurstsRef}
+          targetsRef={snowballTargetsRef}
+        />
+        <BikeRaceLayer
+          playerStateRef={playerStateRef}
+          renderRadius={preset.npcRenderRadius}
+          phase={bikeRacePhase}
+          checkpointIndex={bikeRaceCheckpointIndex}
+          participants={bikeRaceParticipants}
+          runtimeRef={bikeRaceRuntimeRef}
         />
         <NatureWilderness
           houses={houses}
@@ -162,6 +280,9 @@ export function ChristmasWorld({
           riderOffsetYRef={riderOffsetYRef}
           ridingVehicleKind={ridingBike?.kind ?? null}
           isPassenger={isPassenger}
+          carryingGift={isCarryingGift}
+          holdingSnowball={holdingSnowball}
+          knockdownActive={isKnockedDown}
           chatMessage={localChatMessage}
           isLocal
           onStep={onStepPlayer}
@@ -173,6 +294,7 @@ export function ChristmasWorld({
           localResidentId={localResident.residentId}
           localPlayerStateRef={playerStateRef}
           localVehicleKind={ridingBike?.kind ?? null}
+          hidden={hideRemotePlayers}
         />
 
         <DynamicCameraController
@@ -181,7 +303,20 @@ export function ChristmasWorld({
           cameraBasisRef={cameraBasisRef}
           obstacles={cameraObstacles}
           focusTarget={focusTarget}
-          isRidingBike={Boolean(ridingBike) || isPassenger}
+          isRidingBike={Boolean(ridingBike) || isPassenger || isDrivingSleigh}
+          isChaseCamera={isChaseCamera}
+          isCinematic={isCinematic}
+          isSnowballAim={
+            (holdingSnowball && !isPrivateMissionActive) || isSleighRearDefenderAim
+          }
+          lockBodyYawOnAim={isSleighRearDefenderAim}
+          snowballAimRef={isSleighRearDefenderAim ? sleighDefenderAimRef : snowballAimRef}
+          onSnowballDesktopThrow={
+            isSleighRearDefenderAim ? onSleighDefenderThrow : onSnowballThrow
+          }
+          heistRuntimeRef={heistRuntimeRef}
+          sleighRuntimeRef={sleighRuntimeRef}
+          isSleighCinematic={isSleighCinematic}
           zoomExternal={zoom}
           onZoomChange={onZoomChange}
           onStepInteraction={onStepInteraction}

@@ -2,6 +2,60 @@
 
 All notable changes to CHRIST STREET are documented in this file by development phase.
 
+## [Game 04 - Vice Village Bullet Bike Race & Bike Centering Fix] - 2026-12-22
+### Added
+- Created `supabase/migrations/20261222_game04_bike_race.sql` (`bike_race_attempts` table + `start_bike_race_attempt`, `claim_bike_race_reward` `+150 ChristCoins` with session single-winner lock, and `finish_bike_race_attempt` RPCs) and `src/features/games/bikeRaceService.ts`.
+- Created `src/features/games/bikeRaceTypes.ts` and `src/features/games/useBikeRaceGame.ts` implementing **Game 04 (Bullet Bike Street Race)** at the Elf & Mushroom Hollow Start Stub (`x = -168, z = 72.5`):
+  - **Single Player Mode:** Player on a Bullet Bike races 4 AI NPC Bullet Bikers along a fixed **10-checkpoint street loop** (`BIKE_RACE_CHECKPOINTS` & road waypoints returning to Finish Arch 10 at the start stub) under a **2:00** limit for `+150 ChristCoins` (or `MISSION FAILED!` if any NPC finishes 1st or timer hits zero).
+  - **Multiplayer Mode (2-5 Players Max):** Host invites up to 4 friends (`PARTY_LOBBY`), spawns the exact `2-5` Bullet Bikes at the Start Grid (`GRID_BOARDING`), triggers a simultaneous **5-second (`5 -> 4 -> 3 -> 2 -> 1 -> START!`)** countdown once all racers sit, and syncs live rank & 1st-place winner reward across a shared private race session (`christ-street:bike-race:<sessionId>`).
+  - **Solid Bike-to-Bike Bump Slowdown:** Colliding bikes push apart laterally (`1.6m` separation) and apply a mutual speed damping penalty (`0.48x` speed for `0.85s`) across `movement.ts` & `usePlayerMovement.ts`.
+- Created `src/game/games/BikeRaceLayer.tsx` (Start/Finish Arch, glowing pink portal, dynamic grid Bullet Bikes, GTA Vice City glowing pink half-dome checkpoint arcs + bouncing downward pink arrows, and 4 animated NPC Bullet Bikers) and `src/components/games/BikeRaceHUD.tsx` (Lobby, Grid prompt, 5s countdown, live `1st / 5` rank indicator, Minimap objective integration, and auto-dismiss bold GTA `MISSION SUCCESS!` / `MISSION FAILED!` overlays).
+
+### Fixed
+- Fixed horizontal rider centering on `motorcycle.glb` (and all other vehicles/models) in `src/game/characters/AvatarModel.tsx` by aligning each rigged character's pelvis/hips X-axis (`hipOffsetXRef`) rather than asymmetrical held-prop bounding-box bounds.
+
+## [Mission 03 - THE STOLEN SLEIGH + Game 01 & 02 Polish] - 2026-12-20
+### Added
+- Created `supabase/migrations/20261220_game03_stolen_sleigh.sql` (`sleigh_mission_attempts` table and `start_stolen_sleigh_attempt`, `claim_stolen_sleigh_solo_reward` `+200 ChristCoins`, and `finish_stolen_sleigh_attempt` RPCs; Co-op reward remains awaiting owner rule approval).
+- Copied `Assets/Nature/cave-entrance.glb` to `public/assets/models/nature/cave-entrance.glb` and built `src/game/missions/StolenSleighLayer.tsx` (`EastPerimeterCave` at `(303, 96)`, `SleighMissionStartRing` glowing pink ring at `(-18.5, 62.0)`, `MissionTrollMonster` using `troll-rigged.glb`, `MissionSleighAndSanta` with cave pink rescue arrow & workshop delivery zone).
+- Built `src/features/missions/stolenSleighTypes.ts`, `src/features/missions/stolenSleighService.ts`, `src/features/missions/useStolenSleighMission.ts`, and `src/components/missions/StolenSleighHUD.tsx`:
+  - Full Solo + max 2-player Co-op party invite/lobby/disconnect/shared session sync (`missionSessionId` visibility isolation across `multiplayerTypes.ts`, `useMultiplayerPresence.ts`, and `useRemotePlayers.ts`).
+  - Animated Monster theft opening cinematic (Frost Troll boards Santa's Sleigh and rides it East with all 4 harnessed reindeer galloping in front; hides inside Cave until players rescue the sleigh).
+  - Rescuing & Driving Santa's 4-Reindeer Sleigh (`StolenSleighLayer.tsx`): Solo `10s` Re-board countdown (`WAITING_REBOARD`) pausing monster chase after knock-off; Co-op dual boarding (`Drive Sleigh` front cam + `Sit Back & Defend` rear 180° cam with **4 free Mission Snowballs**, curved trajectory arc, right-side throw pad, and **4-segment overhead Troll Health Bar** knocking out the Troll cleanly when all 4 shots hit!).
+
+### Changed
+- **Game 01 Reindeer Chase (`useSantaHeistMission.ts`):** Expanded obstacle navigation to a dual-range 11-ray feeler + automatic Workshop Gate exit detour so the reindeer reliably escapes compound walls after `3-2-1`, and walks calmly away (`walk` animation) during the GTA `MISSION SUCCESS!` / `MISSION FAILED!` end overlay.
+- **Game 02 Snowball Fight (`SnowballArenaLayer.tsx`, `useSnowballFight.ts`, `SnowballHUD.tsx`):** Upgraded impacts to a pooled 10-fragment outward-bursting 3D snow-particle splatter system and added a full-screen icy **Frozen Screen Damage Vignette** when struck by another player's snowball.
+
+## [Game 02 - Toymaker's Snowball Fight & GTA Overlays] - 2026-12-19
+### Added
+- Created `supabase/migrations/20261219_game02_snowball_fight.sql` (`snowball_ammo` on `resident_wallets`, `snowball_hits` table, and `purchase_snowball`, `consume_snowball`, `claim_snowball_hit_reward` RPCs: `6 ChristCoins` per snowball, `+10 ChristCoins` per validated multiplayer player hit).
+- Added **Toymaker's Snowball Shop & Snowball Fight Arena** at the NE open snow meadow `(96, -34)` (`src/game/games/SnowballArenaLayer.tsx`, `src/features/games/snowballTypes.ts`, `src/features/games/snowballCoinService.ts`, `src/features/games/useSnowballFight.ts`, `src/components/games/SnowballHUD.tsx`):
+  - Uses `elf-toymaker-rigged.glb` behind a wooden festive snowball counter stall with snow-fort cover bunkers, arena border ring, and practice targets (`worldLocations.ts`, `NatureWilderness.tsx`, `Minimap.tsx`).
+  - Free-Fire inspired ballistic aiming: equip snowball (`Q` / HUD slot) -> 3rd-person over-shoulder aim view (`CameraController.ts`, `DynamicCameraController.tsx`) + live red/emerald-locked parabolic 3D trajectory arc (`SnowballTrajectoryArc`) + Mobile right-side drag-to-aim & release-to-throw joystick + Cancel `✕`.
+  - Real-time multiplayer snowball sync via `snowball_throw` and `snowball_hit` Supabase Realtime broadcasts (`multiplayerTypes.ts`, `useSnowballFight.ts`).
+- Built `src/components/ui/AnimatedCoinCounter.tsx` for smooth GTA-style digit-by-digit ChristCoins rolling (`150 → 151 → 152 ... → 160` and `-6` purchase ticks) across `GameHUD.tsx` and `HeistHUD.tsx`.
+
+### Changed
+- Simplified Game 01 `MISSION_SUCCESS` and `MISSION_FAILED` in `HeistHUD.tsx` & `useSantaHeistMission.ts` to buttonless bold GTA-style screen text overlays that auto-return cleanly to village play at the player's current world spot after `3.4s`.
+
+## [Game 01 - Santa's Gift Heist (GTA-Style Reindeer Chase)] - 2026-12-17
+### Added
+- Created `supabase/migrations/20261217_game01_christ_coins.sql` and extended `supabase/schema.sql` with `resident_wallets`, `heist_attempts`, `coin_transactions`, and server-validated `SECURITY DEFINER` RPCs (`start_heist_attempt`, `claim_heist_reward`, `fail_heist_attempt`) awarding a single non-duplicable **150 ChristCoins** reward upon validated escape.
+- Built modular mission architecture in `src/features/missions/`:
+  - `heistTypes.ts` — Explicit heist state machine (`IDLE -> GIFT_AVAILABLE -> GIFT_PICKED -> SANTA_RELEASE_SEQUENCE -> REINDEER_RELEASED -> CHASE_ACTIVE -> PLAYER_RECOVERY / HIDING_REACHED -> MISSION_SUCCESS / MISSION_FAILED`).
+  - `hidingTrees.ts` — Extracts eligible snowy forest pines rendered in `NatureWilderness.tsx` (`110–215` units from Santa's Workshop with clear snow around the tree) and picks a varied random destination every mission.
+  - `coinService.ts` — Supabase wallet/reward RPC integration with safe offline local wallet fallback.
+  - `useSantaHeistMission.ts` — Mission loop, 60s countdown, Santa cinematic movement, obstacle-aware 7-ray Reindeer Chase AI navigating `WorldColliders`, catch/vehicle knock-off recovery cooldown, and forest tree hiding logic.
+- Built `src/game/missions/SantaHeistLayer.tsx` (animated Workshop Santa `run`/`walk`/`release` unhitching animation, mission chasing Reindeer `idle`/`walk`/`trot`/`graze` clips staying hitched until Santa reaches the sleigh, GTA hot-pink bobbing downward arrow above the Workshop gifts, and glowing yellow forest hiding beacon) and attached `CarriedGiftProp` + flat lying knockdown pose to `PlayerAvatar.tsx` / `AvatarModel.tsx`.
+- Built `src/components/missions/HeistHUD.tsx` (Workshop `"E — Steal a Christmas Gift"` trigger, Mission Intro modal, large `3 → 2 → 1 → RUN!` head-start countdown, 60s top-center timer with `<15s` warning, 3 Chance dots + `4.5s` `SAFE` recovery immunity badge, top-right ChristCoins coin badge, GTA action alerts, `"HIDE AT THE MARKED TREE!"` prompt, and Mission Success / Failure Retry modals).
+
+### Changed
+- Upgraded `CameraController.ts` and `DynamicCameraController.tsx` with mission release cinematic framing, **75° FOV third-person chase camera**, and instant snap-behind + steering-following 3rd-person bike camera (still allowing touch/mouse free-look orbit on drag).
+- Updated `data/bikes.ts`, `AvatarModel.tsx`, and `StreetBikes.tsx` to seat players directly on every bike/motorcycle/snowmobile saddle (behind tank/handlebars, plus upright deck stance on `kick-scooter`) and animate real 3D `_steering`/`_handlebar` + `_wheel_front`/`_ski_l/r` turns and wheel spin while steering left/right.
+- Extended `Minimap.tsx` and `GameHUD.tsx` with solo mission radar mode (hiding unrelated map blips and showing only the pulsing GTA yellow objective marker + player arrow) and persistent ChristCoins balance pill.
+- Added solo mission isolation in `multiplayerTypes.ts`, `useMultiplayerPresence.ts`, `useRemotePlayers.ts`, `RemotePlayersLayer.tsx`, `useBikeSystem.ts` (`forceDismountVehicle`), `Decorations.tsx` (`hideHeistActors`), `ChristmasWorld.tsx`, and `App.tsx` (hiding the mission player, gift, cinematic, and reindeer from other public players while keeping village NPCs live).
+
 ## [Phase 3–5 - Hosting Ready: Supabase Schema, 2-Tab Insta Login, Multiplayer & Mobile UX] - 2026-12-15
 ### Added
 - Created `supabase/schema.sql` (`profiles`, `houses`, `avatar_settings`, private `app_invite_config`, `wish_wall`, `gifts`, `game_scores`, RLS policies, and `register_new_follower` / `save_resident_outfit` RPCs) and `src/lib/supabaseClient.ts`.

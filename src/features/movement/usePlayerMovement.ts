@@ -17,6 +17,7 @@ interface UsePlayerMovementOptions {
   initialSpawn: { x: number; z: number };
   houses: SampleResidentHouse[];
   ridingSpeedRef?: React.MutableRefObject<number | null>;
+  speedMultiplierRef?: React.MutableRefObject<number>;
 }
 
 /**
@@ -27,6 +28,7 @@ export function usePlayerMovement({
   initialSpawn,
   houses,
   ridingSpeedRef,
+  speedMultiplierRef,
 }: UsePlayerMovementOptions) {
   const playerStateRef = useRef<PlayerRuntimeState>({
     x: initialSpawn.x,
@@ -132,12 +134,13 @@ export function usePlayerMovement({
           cameraBasis: cameraBasisRef.current,
           ridingSpeed: ridingSpeedRef?.current ?? null,
           bikeSteer: bikeSteerRef.current,
+          speedMultiplier: speedMultiplierRef?.current ?? 1,
         },
         colliders,
         dt
       );
     },
-    [colliders, ridingSpeedRef]
+    [colliders, ridingSpeedRef, speedMultiplierRef]
   );
 
   return {

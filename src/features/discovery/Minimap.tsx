@@ -8,6 +8,8 @@ interface MinimapProps {
   remoteMapRef: MutableRefObject<Map<string, RemotePlayerRuntime>>;
   houses: SampleResidentHouse[];
   localResident: SampleResidentHouse;
+  missionTarget?: { x: number; z: number } | null;
+  isMissionActive?: boolean;
 }
 
 const RADAR_WORLD_RADIUS = 95;
@@ -49,7 +51,7 @@ const ROAD_SEGMENTS: Array<[number, number, number, number]> = [
 interface LandmarkMeta {
   color: string;
   shortLabel: string;
-  type: 'plaza' | 'workshop' | 'stables' | 'cafe' | 'gift' | 'rink';
+  type: 'plaza' | 'workshop' | 'stables' | 'cafe' | 'gift' | 'rink' | 'race';
 }
 
 function getLandmarkMeta(location: WorldLocation): LandmarkMeta | null {
@@ -66,6 +68,10 @@ function getLandmarkMeta(location: WorldLocation): LandmarkMeta | null {
       return { color: '#4ade80', shortLabel: 'GIFTS', type: 'gift' };
     case 'ice_skating_rink':
       return { color: '#38bdf8', shortLabel: 'RINK', type: 'rink' };
+    case 'snowball_arena':
+      return { color: '#60a5fa', shortLabel: 'SNOW', type: 'rink' };
+    case 'bike_race_circuit':
+      return { color: '#ec4899', shortLabel: 'RACE', type: 'race' };
     default:
       return null;
   }
@@ -178,6 +184,18 @@ function drawLandmarkGlyph(
       }
       break;
     }
+    case 'race': {
+      // Checkered flag / bike race arrow
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.55, r * 0.72);
+      ctx.lineTo(-r * 0.55, -r * 0.72);
+      ctx.lineTo(r * 0.72, -r * 0.25);
+      ctx.lineTo(-r * 0.55, r * 0.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
   }
 
   ctx.restore();
@@ -188,13 +206,19 @@ export function Minimap({
   remoteMapRef,
   houses,
   localResident,
+  missionTarget = null,
+  isMissionActive = false,
 }: MinimapProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const housesRef = useRef(houses);
   const localResidentRef = useRef(localResident);
+  const missionTargetRef = useRef(missionTarget);
+  const isMissionActiveRef = useRef(isMissionActive);
 
   housesRef.current = houses;
   localResidentRef.current = localResident;
+  missionTargetRef.current = missionTarget;
+  isMissionActiveRef.current = isMissionActive;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -298,78 +322,129 @@ export function Minimap({
         ctx.fillRect(hx - 1.2, hy - 1.2, 2.4, 2.4);
       }
 
-      // Remote online players
-      for (const remote of remoteMapRef.current.values()) {
-        const dx = remote.currentX - px;
-        const dz = remote.currentZ - pz;
-        const distWorld = Math.hypot(dx, dz);
-        const clampedWorld = Math.min(distWorld, RADAR_WORLD_RADIUS - 8);
-        const factor = distWorld > 0.001 ? clampedWorld / distWorld : 0;
-        const rx = center + dx * factor * scale;
-        const ry = center + dz * factor * scale;
-
-        ctx.beginPath();
-        ctx.arc(rx, ry, distWorld <= RADAR_WORLD_RADIUS ? 3.2 : 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#22d3ee';
-        ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = '#082f49';
-        ctx.stroke();
-      }
-
-      // Landmarks (GTA symbols — edge-clamped when distant, full icon + short label when close)
       const labelQueue: Array<{ x: number; y: number; text: string; color: string }> = [];
-      for (const loc of WORLD_LOCATIONS) {
-        const meta = getLandmarkMeta(loc);
-        if (!meta) continue;
+      const missionMode = isMissionActiveRef.current;
+      const objective = missionTargetRef.current;
 
-        const dx = loc.x - px;
-        const dz = loc.z - pz;
+      if (!missionMode) {
+        // Remote online players (hidden in solo mission radar)
+        for (const remote of remoteMapRef.current.values()) {
+          const dx = remote.currentX - px;
+          const dz = remote.currentZ - pz;
+          const distWorld = Math.hypot(dx, dz);
+          const clampedWorld = Math.min(distWorld, RADAR_WORLD_RADIUS - 8);
+          const factor = distWorld > 0.001 ? clampedWorld / distWorld : 0;
+          const rx = center + dx * factor * scale;
+          const ry = center + dz * factor * scale;
+
+          ctx.beginPath();
+          ctx.arc(rx, ry, distWorld <= RADAR_WORLD_RADIUS ? 3.2 : 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#22d3ee';
+          ctx.fill();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = '#082f49';
+          ctx.stroke();
+        }
+
+        // Landmarks (GTA symbols — edge-clamped when distant, full icon + short label when close)
+        for (const loc of WORLD_LOCATIONS) {
+          const meta = getLandmarkMeta(loc);
+          if (!meta) continue;
+
+          const dx = loc.x - px;
+          const dz = loc.z - pz;
+          const distWorld = Math.hypot(dx, dz);
+          const maxDrawRadius = radarRadius - 8;
+          const rawDistPx = distWorld * scale;
+          const clamped = rawDistPx > maxDrawRadius;
+          const drawDistPx = clamped ? maxDrawRadius : rawDistPx;
+          const angle = Math.atan2(dz, dx);
+          const sx = center + Math.cos(angle) * drawDistPx;
+          const sy = center + Math.sin(angle) * drawDistPx;
+
+          const proximityBoost = distWorld < 55 ? 1 + (1 - distWorld / 55) * 0.22 : 1;
+          const blipSize = (clamped ? 6.2 : 7.6) * proximityBoost;
+
+          drawLandmarkGlyph(ctx, meta.type, sx, sy, blipSize, meta.color);
+
+          if (!clamped && distWorld < 75 && cssSize >= 96) {
+            labelQueue.push({
+              x: sx,
+              y: sy + blipSize + 7,
+              text: meta.shortLabel,
+              color: meta.color,
+            });
+          }
+        }
+
+        // Player's Own House icon (emerald/gold home pin, clamped to border when distant)
+        {
+          const dx = home.plotX - px;
+          const dz = home.plotZ - pz;
+          const distWorld = Math.hypot(dx, dz);
+          const maxDrawRadius = radarRadius - 8;
+          const rawDistPx = distWorld * scale;
+          const drawDistPx = Math.min(rawDistPx, maxDrawRadius);
+          const angle = Math.atan2(dz, dx);
+          const hx = center + Math.cos(angle) * drawDistPx;
+          const hy = center + Math.sin(angle) * drawDistPx;
+
+          ctx.beginPath();
+          ctx.arc(hx, hy, 7.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#16a34a';
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#fde047';
+          ctx.stroke();
+          drawHouseGlyph(ctx, hx, hy, 5.2);
+        }
+      } else if (objective) {
+        // GTA-style yellow/pink directional route line + objective triangle ONLY for active mission
+        const dx = objective.x - px;
+        const dz = objective.z - pz;
         const distWorld = Math.hypot(dx, dz);
-        const maxDrawRadius = radarRadius - 8;
+        const maxDrawRadius = radarRadius - 9;
         const rawDistPx = distWorld * scale;
         const clamped = rawDistPx > maxDrawRadius;
         const drawDistPx = clamped ? maxDrawRadius : rawDistPx;
         const angle = Math.atan2(dz, dx);
-        const sx = center + Math.cos(angle) * drawDistPx;
-        const sy = center + Math.sin(angle) * drawDistPx;
+        const mx = center + Math.cos(angle) * drawDistPx;
+        const my = center + Math.sin(angle) * drawDistPx;
 
-        // Scale up subtly as player gets closer (< 55 world units)
-        const proximityBoost = distWorld < 55 ? 1 + (1 - distWorld / 55) * 0.22 : 1;
-        const blipSize = (clamped ? 6.2 : 7.6) * proximityBoost;
-
-        drawLandmarkGlyph(ctx, meta.type, sx, sy, blipSize, meta.color);
-
-        if (!clamped && distWorld < 75 && cssSize >= 96) {
-          labelQueue.push({
-            x: sx,
-            y: sy + blipSize + 7,
-            text: meta.shortLabel,
-            color: meta.color,
-          });
-        }
-      }
-
-      // Player's Own House icon (emerald/gold home pin, clamped to border when distant)
-      {
-        const dx = home.plotX - px;
-        const dz = home.plotZ - pz;
-        const distWorld = Math.hypot(dx, dz);
-        const maxDrawRadius = radarRadius - 8;
-        const rawDistPx = distWorld * scale;
-        const drawDistPx = Math.min(rawDistPx, maxDrawRadius);
-        const angle = Math.atan2(dz, dx);
-        const hx = center + Math.cos(angle) * drawDistPx;
-        const hy = center + Math.sin(angle) * drawDistPx;
-
+        // Subtle GTA route guide line from player center to mission objective
+        ctx.save();
+        ctx.setLineDash([4, 3]);
         ctx.beginPath();
-        ctx.arc(hx, hy, 7.2, 0, Math.PI * 2);
-        ctx.fillStyle = '#16a34a';
-        ctx.fill();
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = '#fde047';
+        ctx.moveTo(center, center);
+        ctx.lineTo(mx, my);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
         ctx.stroke();
-        drawHouseGlyph(ctx, hx, hy, 5.2);
+        ctx.restore();
+
+        const pulse = 0.65 + 0.35 * Math.sin(performance.now() * 0.009);
+        ctx.beginPath();
+        ctx.arc(mx, my, 8.5 + pulse * 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(250, 204, 21, ${(0.28 * pulse).toFixed(2)})`;
+        ctx.fill();
+
+        // Crisp yellow objective triangle
+        ctx.save();
+        ctx.translate(mx, my);
+        if (clamped) {
+          ctx.rotate(angle + Math.PI / 2);
+        }
+        ctx.beginPath();
+        ctx.moveTo(0, -6.5);
+        ctx.lineTo(5.6, 5.2);
+        ctx.lineTo(-5.6, 5.2);
+        ctx.closePath();
+        ctx.fillStyle = '#facc15';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#422006';
+        ctx.stroke();
+        ctx.restore();
       }
 
       // Close landmark micro-labels

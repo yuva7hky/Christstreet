@@ -55,12 +55,16 @@ export function useBikeSystem({
   ridingSpeedRef: externalRidingSpeedRef,
   remoteMapRef,
   disabled = false,
+  suppressKeyE = false,
 }: {
   playerStateRef: React.MutableRefObject<PlayerRuntimeState>;
   ridingSpeedRef?: React.MutableRefObject<number | null>;
   remoteMapRef?: React.MutableRefObject<Map<string, RemotePlayerRuntime>>;
   disabled?: boolean;
+  suppressKeyE?: boolean;
 }) {
+  const suppressKeyERef = useRef(suppressKeyE);
+  suppressKeyERef.current = suppressKeyE;
   const [parkedBikes, setParkedBikes] = useState<ActiveWorldBike[]>(() =>
     createInitialParkedBikes()
   );
@@ -352,7 +356,7 @@ export function useBikeSystem({
       ) {
         return;
       }
-      if (e.code === 'KeyE') {
+      if (e.code === 'KeyE' && !suppressKeyERef.current) {
         if (ridingBikeRef.current || lastNearbyIdRef.current) {
           toggleMountOrDismount();
         } else if (passengerDriverRef.current || lastDriverIdRef.current) {
@@ -363,6 +367,36 @@ export function useBikeSystem({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [toggleMountOrDismount, togglePassengerRide]);
+
+  /**
+   * Safely knocks the player off an active vehicle (e.g. reindeer collision during chase)
+   * leaving the vehicle parked nearby so the player can run or re-mount after recovering.
+   */
+  const forceDismountVehicle = useCallback(() => {
+    if (passengerDriverRef.current) {
+      exitPassengerSeat();
+    }
+    const currentRide = ridingBikeRef.current;
+    if (!currentRide) return false;
+
+    const p = playerStateRef.current;
+    const parkX = p.x;
+    const parkZ = p.z;
+    const parked: ActiveWorldBike = {
+      ...currentRide,
+      x: parkX,
+      y: getGroundSurfaceAt(parkX, parkZ).groundY,
+      z: parkZ,
+      rotY: p.rotY,
+      abandoned: true,
+    };
+    setParkedBikes((prev) => [...prev, parked]);
+    setRidingBike(null);
+    ridingSpeedRef.current = null;
+    riderOffsetYRef.current = 0;
+    p.anim = 'idle';
+    return true;
+  }, [exitPassengerSeat, playerStateRef, ridingSpeedRef]);
 
   return {
     parkedBikes,
@@ -375,5 +409,6 @@ export function useBikeSystem({
     stepBikeSystem,
     toggleMountOrDismount,
     togglePassengerRide,
+    forceDismountVehicle,
   };
 }

@@ -169,9 +169,13 @@ const VILLAGE_TREES: ReadonlyArray<{ pos: [number, number, number]; scale: numbe
 export function Decorations({
   playerStateRef,
   renderRadius = 60,
+  hideHeistActors = false,
+  hideStolenSleigh = false,
 }: {
   playerStateRef: MutableRefObject<PlayerRuntimeState>;
   renderRadius?: number;
+  hideHeistActors?: boolean;
+  hideStolenSleigh?: boolean;
 }) {
   return (
     <group>
@@ -218,12 +222,14 @@ export function Decorations({
         radius={renderRadius + 26}
         playerStateRef={playerStateRef}
       >
-        <SantaClaus
-          variant="workshop"
-          label="Workshop Santa"
-          position={[-20.5, 0, 40.5]}
-          rotationY={0.8}
-        />
+        {!hideHeistActors && (
+          <SantaClaus
+            variant="workshop"
+            label="Workshop Santa"
+            position={[-20.5, 0, 40.5]}
+            rotationY={0.8}
+          />
+        )}
         <StaticGLBProp
           url="/assets/models/npcs/present-sorting-chute.glb"
           targetHeight={2.0}
@@ -237,7 +243,9 @@ export function Decorations({
           rotationY={Math.PI / 2}
         />
         <GiftBox position={[-24.0, 0, 41.5]} size={1.1} variant="checked" rotY={0.2} />
-        <GiftBox position={[-25.5, 0, 42.0]} size={0.95} variant="red" rotY={0.7} />
+        {!hideHeistActors && (
+          <GiftBox position={[-25.5, 0, 42.0]} size={0.95} variant="red" rotY={0.7} />
+        )}
         <GiftBox position={[-24.8, 0, 40.4]} size={0.85} variant="dotted" rotY={-0.5} />
         <StaticGLBProp
           url="/assets/models/npcs/sack-of-presents.glb"
@@ -257,23 +265,29 @@ export function Decorations({
           position={[-21.5, 0, 52.5]}
           rotationY={0.2}
         />
-        <StaticGLBProp
-          url="/assets/models/santa/sleigh.glb"
-          targetHeight={1.65}
-          position={[-21.5, 0, 61.5]}
-          rotationY={Math.PI / 2}
-        />
-        <SantaClaus
-          variant="reindeer"
-          label="Santa Claus"
-          position={[-21.5, 0, 64.6]}
-          rotationY={0.6}
-        />
-        <SleighReins />
-        <Reindeer position={[-18.0, 0, 60.7]} rotationY={Math.PI / 2} phaseOffset={0.1} />
-        <Reindeer position={[-18.0, 0, 62.3]} rotationY={Math.PI / 2} phaseOffset={0.9} />
-        <Reindeer position={[-14.8, 0, 60.7]} rotationY={Math.PI / 2} phaseOffset={1.7} />
-        <Reindeer position={[-14.8, 0, 62.3]} rotationY={Math.PI / 2} phaseOffset={2.5} />
+        {!hideStolenSleigh && (
+          <>
+            <StaticGLBProp
+              url="/assets/models/santa/sleigh.glb"
+              targetHeight={1.65}
+              position={[-21.5, 0, 61.5]}
+              rotationY={Math.PI / 2}
+            />
+            <SantaClaus
+              variant="reindeer"
+              label="Santa Claus"
+              position={[-21.5, 0, 64.6]}
+              rotationY={0.6}
+            />
+            <SleighReins />
+            <Reindeer position={[-18.0, 0, 60.7]} rotationY={Math.PI / 2} phaseOffset={0.1} />
+            <Reindeer position={[-18.0, 0, 62.3]} rotationY={Math.PI / 2} phaseOffset={0.9} />
+            {!hideHeistActors && (
+              <Reindeer position={[-14.8, 0, 60.7]} rotationY={Math.PI / 2} phaseOffset={1.7} />
+            )}
+            <Reindeer position={[-14.8, 0, 62.3]} rotationY={Math.PI / 2} phaseOffset={2.5} />
+          </>
+        )}
         <StaticGLBProp
           url="/assets/models/npcs/village-well.glb"
           targetHeight={2.5}
