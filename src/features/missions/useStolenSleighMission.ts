@@ -239,6 +239,8 @@ export function useStolenSleighMission({
   const isDrivingSleighRef = useRef<boolean>(false);
   const isSleighPassengerRef = useRef<boolean>(false);
   const isHostRef = useRef<boolean>(true);
+  const hasOnlinePartnerRef = useRef<boolean>(false);
+  const bothSeatedArmedRef = useRef<boolean>(false);
   const waitingForMoveRef = useRef<boolean>(false);
   const waitMoveOriginRef = useRef<{ x: number; z: number; elapsed: number }>({
     x: 0,
@@ -314,6 +316,7 @@ export function useStolenSleighMission({
       defenderSplashesRef.current = [];
       defenderAimRef.current.active = false;
       waitingForMoveRef.current = false;
+      bothSeatedArmedRef.current = false;
 
       setMode(selectedMode);
       setIsHost(hostFlag);
@@ -606,7 +609,21 @@ export function useStolenSleighMission({
         setReboardSecondsLeft(0);
         r.reboardTimer = 0;
 
-        if (wasAtCave) {
+        if (r.mode === 'coop' && hasOnlinePartnerRef.current) {
+          // Always hold monster chase & attack in Co-op until BOTH players sit AND move the sleigh!
+          waitingForMoveRef.current = true;
+          bothSeatedArmedRef.current = Boolean(r.sleighPassengerId);
+          waitMoveOriginRef.current = { x: r.sleighX, z: r.sleighZ, elapsed: 0 };
+          r.attackCooldown = Math.max(r.attackCooldown, 3.0);
+          r.monsterAnim = r.sleighPassengerId ? 'roar' : 'idle';
+          if (r.sleighPassengerId) {
+            setObjectiveText('BOTH SEATED! DRIVE FORWARD TO START ESCAPE!');
+            showBanner('BOTH READY! DRIVE FORWARD TO LURE THE MONSTER!', 2600);
+          } else {
+            setObjectiveText('WAIT FOR PARTNER TO BOARD REAR SEAT!');
+            showBanner('WAIT FOR YOUR PARTNER TO SIT IN BACK BEFORE DRIVING!', 2800);
+          }
+        } else if (wasAtCave) {
           r.roarTimer = 0.7;
           r.monsterAnim = 'roar';
           setObjectiveText('ESCAPE TO SANTA WORKSHOP!');
@@ -636,13 +653,28 @@ export function useStolenSleighMission({
         r.sleighState = 'driven';
         setIsSleighPassenger(true);
         setPassengerTaken(true);
+        setReboardSecondsLeft(0);
+        r.reboardTimer = 0;
         defenderAimRef.current.active = true;
         defenderAimRef.current.yawOffset = 0;
         defenderAimRef.current.pitch = 0.34;
         if (defenderAmmoRef.current <= 0 && !r.monsterDefeated) {
           setDefenderAmmo(SLEIGH_DEFENDER_SNOWBALLS);
         }
-        if (wasAtCave) {
+        if (hasOnlinePartnerRef.current) {
+          waitingForMoveRef.current = true;
+          bothSeatedArmedRef.current = Boolean(r.sleighDriverId);
+          waitMoveOriginRef.current = { x: r.sleighX, z: r.sleighZ, elapsed: 0 };
+          r.attackCooldown = Math.max(r.attackCooldown, 3.0);
+          r.monsterAnim = r.sleighDriverId ? 'roar' : 'idle';
+          if (r.sleighDriverId) {
+            setObjectiveText('DEFEND THE SLEIGH! SHOOT 4 SNOWBALLS WHEN CHASE STARTS!');
+            showBanner('BOTH SEATED! DRIVER: MOVE SLEIGH — BACK SEAT: READY TO SHOOT!', 3000);
+          } else {
+            setObjectiveText('WAIT FOR PARTNER TO DRIVE THE SLEIGH!');
+            showBanner('SEATED IN BACK! WAITING FOR DRIVER TO BOARD!', 2600);
+          }
+        } else if (wasAtCave) {
           r.roarTimer = 0.7;
           r.monsterAnim = 'roar';
           setObjectiveText('DEFEND THE SLEIGH! HIT THE MONSTER WITH SNOWBALLS!');
@@ -781,7 +813,12 @@ export function useStolenSleighMission({
 
     ch.on('broadcast', { event: 'sleigh_action' }, (msg) => {
       const act = msg.payload as {
-        kind: 'rescue_or_drive' | 'board_passenger' | 'dismount' | 'monster_hit';
+        kind:
+          | 'rescue_or_drive'
+          | 'board_passenger'
+          | 'dismount'
+          | 'monster_hit'
+          | 'sleigh_knockoff';
         actorId: string;
         wasAtCave?: boolean;
         x?: number;
@@ -795,23 +832,72 @@ export function useStolenSleighMission({
       if (act.kind === 'rescue_or_drive') {
         r.sleighState = 'driven';
         r.sleighDriverId = act.actorId;
+        r.reboardTimer = 0;
+        setReboardSecondsLeft(0);
         setDriverTaken(true);
-        if (act.wasAtCave) {
+        if (hasOnlinePartnerRef.current) {
+          waitingForMoveRef.current = true;
+          bothSeatedArmedRef.current = Boolean(r.sleighPassengerId);
+          waitMoveOriginRef.current = { x: r.sleighX, z: r.sleighZ, elapsed: 0 };
+          r.attackCooldown = Math.max(r.attackCooldown, 3.0);
+          r.monsterAnim = r.sleighPassengerId ? 'roar' : 'idle';
+          showBanner(
+            r.sleighPassengerId
+              ? 'BOTH READY! DRIVER: MOVE SLEIGH FORWARD!'
+              : 'PARTNER IS DRIVER! SIT BACK TO DEFEND WITH SNOWBALLS!',
+            3000
+          );
+        } else if (act.wasAtCave) {
           r.roarTimer = 0.7;
           r.monsterAnim = 'roar';
           showBanner('TEAMMATE TAKING SLEIGH! GET ON & DEFEND!', 3000);
         }
-        setObjectiveText('ESCAPE TO SANTA WORKSHOP!');
+        setObjectiveText(
+          r.sleighPassengerId
+            ? 'ESCAPE TO SANTA WORKSHOP!'
+            : 'BOARD THE SLEIGH REAR SEAT!'
+        );
         commitPhase('ESCAPING_TO_WORKSHOP');
       } else if (act.kind === 'board_passenger') {
         r.sleighState = 'driven';
         r.sleighPassengerId = act.actorId;
+        r.reboardTimer = 0;
+        setReboardSecondsLeft(0);
         setPassengerTaken(true);
-        if (act.wasAtCave) {
+        if (hasOnlinePartnerRef.current) {
+          waitingForMoveRef.current = true;
+          bothSeatedArmedRef.current = Boolean(r.sleighDriverId);
+          waitMoveOriginRef.current = { x: r.sleighX, z: r.sleighZ, elapsed: 0 };
+          r.attackCooldown = Math.max(r.attackCooldown, 3.0);
+          r.monsterAnim = r.sleighDriverId ? 'roar' : 'idle';
+          showBanner(
+            r.sleighDriverId
+              ? 'BOTH SEATED! DRIVE FORWARD TO START THE CHASE!'
+              : 'PARTNER IN BACK SEAT! BOARD FRONT SEAT TO DRIVE!',
+            3000
+          );
+        } else if (act.wasAtCave) {
           r.roarTimer = 0.7;
           r.monsterAnim = 'roar';
         }
         commitPhase('ESCAPING_TO_WORKSHOP');
+      } else if (act.kind === 'sleigh_knockoff') {
+        if (isDrivingSleighRef.current || isSleighPassengerRef.current) {
+          dismountSleigh();
+        }
+        r.sleighDriverId = null;
+        r.sleighPassengerId = null;
+        setDriverTaken(false);
+        setPassengerTaken(false);
+        waitingForMoveRef.current = true;
+        bothSeatedArmedRef.current = false;
+        r.attackCooldown = 4.5;
+        r.monsterPauseTimer = 1.1;
+        r.reboardTimer = SLEIGH_REBOARD_SECONDS;
+        setReboardSecondsLeft(SLEIGH_REBOARD_SECONDS);
+        r.monsterAnim = 'idle';
+        commitPhase('WAITING_REBOARD');
+        showBanner('MONSTER SWIPE! BOTH RE-BOARD THE SLEIGH!', 2800);
       } else if (act.kind === 'dismount') {
         if (r.sleighDriverId === act.actorId) {
           r.sleighDriverId = null;
@@ -908,12 +994,21 @@ export function useStolenSleighMission({
     };
   }, [commitPhase, mode, residentId, sessionId, showBanner, startMissionPlayback]);
 
-  // Monitor Co-op friend disconnect safely
+  // Monitor Co-op friend online state & disconnect safely
   useEffect(() => {
     const r = runtimeRef.current;
+    if (mode !== 'coop' || !sessionId) {
+      hasOnlinePartnerRef.current = false;
+      return;
+    }
+
+    const partner = partyMembers.find((m) => m.residentId !== residentId);
+    const partnerOnline = partner
+      ? onlinePlayers.some((p) => p.residentId === partner.residentId)
+      : false;
+    hasOnlinePartnerRef.current = partnerOnline;
+
     if (
-      mode !== 'coop' ||
-      !sessionId ||
       r.phase === 'IDLE' ||
       r.phase === 'MISSION_PREVIEW' ||
       r.phase === 'PARTY_LOBBY' ||
@@ -922,11 +1017,7 @@ export function useStolenSleighMission({
       return;
     }
 
-    const partner = partyMembers.find((m) => m.residentId !== residentId);
-    if (!partner) return;
-
-    const partnerOnline = onlinePlayers.some((p) => p.residentId === partner.residentId);
-    if (!partnerOnline) {
+    if (partner && !partnerOnline) {
       setPartnerDisconnectedNotice(
         `@${partner.username} disconnected. Drive Santa's Sleigh back safely!`
       );
@@ -1313,6 +1404,11 @@ export function useStolenSleighMission({
         (r.phase === 'MONSTER_CHASE_ACTIVE' || r.phase === 'ESCAPING_TO_WORKSHOP') &&
         !r.monsterDefeated;
 
+      const needTwoCoopSeats = mode === 'coop' && hasOnlinePartnerRef.current;
+      const allCoopSeatsReady = needTwoCoopSeats
+        ? Boolean(r.sleighDriverId && r.sleighPassengerId)
+        : Boolean(r.sleighDriverId);
+
       if (r.phase === 'PLAYER_NAVIGATING_TO_CAVE') {
         // Stay hidden inside the Ice Cave until the player actually rescues the sleigh!
         r.monsterX = TROLL_CAVE_GUARD_HOME.x;
@@ -1320,21 +1416,49 @@ export function useStolenSleighMission({
         r.monsterRotY = TROLL_CAVE_GUARD_HOME.rotY;
         r.monsterAnim = 'idle';
       } else if (waitingForMoveRef.current) {
-        // Hold monster chase cleanly until the player moves the sleigh away after re-boarding
-        waitMoveOriginRef.current.elapsed += clampedDt;
-        const movedSinceBoard = Math.hypot(
-          r.sleighX - waitMoveOriginRef.current.x,
-          r.sleighZ - waitMoveOriginRef.current.z
-        );
-        r.monsterAnim = 'roar';
-        r.monsterRotY = lerpAngle(
-          r.monsterRotY,
-          Math.atan2(r.sleighX - r.monsterX, r.sleighZ - r.monsterZ),
-          clampedDt * 8
-        );
+        // In Co-op: wait until BOTH driver & passenger sit AND driver drives the sleigh away (>= 6 units)!
+        // In Solo: wait until player moves sleigh away or brief recovery window elapses.
         r.attackCooldown = Math.max(r.attackCooldown, 2.2);
-        if (movedSinceBoard >= 6.5 || waitMoveOriginRef.current.elapsed >= 3.2) {
-          waitingForMoveRef.current = false;
+
+        if (needTwoCoopSeats && !allCoopSeatsReady) {
+          bothSeatedArmedRef.current = false;
+          waitMoveOriginRef.current = { x: r.sleighX, z: r.sleighZ, elapsed: 0 };
+          r.monsterAnim = r.sleighX > 282 ? 'idle' : 'roar';
+          r.monsterRotY = lerpAngle(
+            r.monsterRotY,
+            Math.atan2(r.sleighX - r.monsterX, r.sleighZ - r.monsterZ),
+            clampedDt * 5
+          );
+        } else {
+          if (!bothSeatedArmedRef.current) {
+            bothSeatedArmedRef.current = true;
+            waitMoveOriginRef.current = { x: r.sleighX, z: r.sleighZ, elapsed: 0 };
+          }
+          waitMoveOriginRef.current.elapsed += clampedDt;
+          const movedSinceBoard = Math.hypot(
+            r.sleighX - waitMoveOriginRef.current.x,
+            r.sleighZ - waitMoveOriginRef.current.z
+          );
+          r.monsterAnim = 'roar';
+          r.monsterRotY = lerpAngle(
+            r.monsterRotY,
+            Math.atan2(r.sleighX - r.monsterX, r.sleighZ - r.monsterZ),
+            clampedDt * 8
+          );
+          const readyToChase = needTwoCoopSeats
+            ? movedSinceBoard >= 6.0
+            : movedSinceBoard >= 6.5 || waitMoveOriginRef.current.elapsed >= 3.2;
+
+          if (readyToChase) {
+            waitingForMoveRef.current = false;
+            bothSeatedArmedRef.current = false;
+            r.roarTimer = 0.65;
+            r.attackCooldown = 1.6;
+            if (needTwoCoopSeats) {
+              setObjectiveText('MONSTER CHASING! BACK SEAT: SHOOT SNOWBALLS AT THE TROLL!');
+              showBanner('MONSTER IS CHASING! BACK SEAT: ATTACK WITH SNOWBALLS!', 2800);
+            }
+          }
         }
       } else if (chasingAllowed && (mode === 'solo' || isHostRef.current)) {
         if (r.roarTimer > 0) {
@@ -1371,8 +1495,14 @@ export function useStolenSleighMission({
         }
       }
 
-      // Check Monster Hit ONLY when chasing actively (never while hiding inside Cave or during 10s Re-board!)
-      if (chasingAllowed && r.attackCooldown <= 0 && r.roarTimer <= 0 && !r.monsterDefeated) {
+      // Check Monster Hit ONLY when chasing actively (never while hiding inside Cave, waiting for partner, or during 10s Re-board!)
+      if (
+        chasingAllowed &&
+        !waitingForMoveRef.current &&
+        r.attackCooldown <= 0 &&
+        r.roarTimer <= 0 &&
+        !r.monsterDefeated
+      ) {
         const distMe = Math.hypot(p.x - r.monsterX, p.z - r.monsterZ);
         if (distMe <= 2.35) {
           const awayX = distMe > 0.01 ? (p.x - r.monsterX) / distMe : Math.sin(r.monsterRotY);
@@ -1382,6 +1512,22 @@ export function useStolenSleighMission({
             dismountSleigh();
           } else if (isRidingBike) {
             forceDismountBike();
+          }
+
+          if (r.mode === 'coop') {
+            r.sleighDriverId = null;
+            r.sleighPassengerId = null;
+            setDriverTaken(false);
+            setPassengerTaken(false);
+            waitingForMoveRef.current = true;
+            bothSeatedArmedRef.current = false;
+            coopChannel
+              ?.send({
+                type: 'broadcast',
+                event: 'sleigh_action',
+                payload: { kind: 'sleigh_knockoff', actorId: residentId },
+              })
+              .catch(() => {});
           }
 
           r.attackCooldown = 4.5;

@@ -12,6 +12,8 @@ All notable changes to CHRIST STREET are documented in this file by development 
 - Created `src/game/games/BikeRaceLayer.tsx` (Start/Finish Arch, glowing pink portal, dynamic grid Bullet Bikes, GTA Vice City glowing pink half-dome checkpoint arcs + bouncing downward pink arrows, and 4 animated NPC Bullet Bikers) and `src/components/games/BikeRaceHUD.tsx` (Lobby, Grid prompt, 5s countdown, live `1st / 5` rank indicator, Minimap objective integration, and auto-dismiss bold GTA `MISSION SUCCESS!` / `MISSION FAILED!` overlays).
 
 ### Fixed
+- Fixed Stolen Sleigh Co-op monster boarding gate in `src/features/missions/useStolenSleighMission.ts` so the Frost Troll waits calmly inside the cave (or on re-board) until **both** Co-op players sit on the sleigh (Driver + Rear Defender) AND the driver drives the sleigh forward before the Troll begins chasing/attacking, synchronizing knock-offs cleanly across both teammates.
+- Expanded distance-culled `SIDEWALK_BIKE_SPOTS` in `src/data/bikes.ts` (`1-2` vehicles max per sidewalk platform across every outer street/cross-street block) and outer-neighborhood `ROAD_WAYPOINTS` + `VILLAGE_NPCS` in `src/game/environment/RoamingNPCs.tsx` so vehicles and strolling/idling NPCs populate all 4 neighborhoods evenly without increasing per-frame GPU load.
 - Fixed horizontal rider centering on `motorcycle.glb` (and all other vehicles/models) in `src/game/characters/AvatarModel.tsx` by aligning each rigged character's pelvis/hips X-axis (`hipOffsetXRef`) rather than asymmetrical held-prop bounding-box bounds.
 
 ## [Mission 03 - THE STOLEN SLEIGH + Game 01 & 02 Polish] - 2026-12-20
