@@ -48,6 +48,273 @@ const ROAD_SEGMENTS: Array<[number, number, number, number]> = [
   [255, -16, 255, 78],
 ];
 
+interface RoadNode {
+  id: number;
+  x: number;
+  z: number;
+  edges: Array<{ to: number; cost: number }>;
+}
+
+interface RoadGraph {
+  nodes: RoadNode[];
+  segNodeIds: number[][];
+}
+
+function buildRoadGraph(): RoadGraph {
+  const nodes: RoadNode[] = [];
+  const keyToId = new Map<string, number>();
+
+  const getOrAddNode = (x: number, z: number): number => {
+    const rx = Math.round(x * 10) / 10;
+    const rz = Math.round(z * 10) / 10;
+    const key = `${rx},${rz}`;
+    const existing = keyToId.get(key);
+    if (existing !== undefined) return existing;
+    const id = nodes.length;
+    nodes.push({ id, x: rx, z: rz, edges: [] });
+    keyToId.set(key, id);
+    return id;
+  };
+
+  const segNodeSet: Array<Set<number>> = ROAD_SEGMENTS.map(() => new Set<number>());
+
+  // Add endpoints and segment-segment crossings
+  for (let i = 0; i < ROAD_SEGMENTS.length; i++) {
+    const [ax1, az1, ax2, az2] = ROAD_SEGMENTS[i];
+    segNodeSet[i].add(getOrAddNode(ax1, az1));
+    segNodeSet[i].add(getOrAddNode(ax2, az2));
+
+    const aHoriz = Math.abs(az1 - az2) < 0.1;
+    const aMinX = Math.min(ax1, ax2);
+    const aMaxX = Math.max(ax1, ax2);
+    const aMinZ = Math.min(az1, az2);
+    const aMaxZ = Math.max(az1, az2);
+
+    for (let j = i + 1; j < ROAD_SEGMENTS.length; j++) {
+      const [bx1, bz1, bx2, bz2] = ROAD_SEGMENTS[j];
+      const bHoriz = Math.abs(bz1 - bz2) < 0.1;
+      if (aHoriz === bHoriz) continue;
+
+      const bMinX = Math.min(bx1, bx2);
+      const bMaxX = Math.max(bx1, bx2);
+      const bMinZ = Math.min(bz1, bz2);
+      const bMaxZ = Math.max(bz1, bz2);
+
+      const ix = aHoriz ? bx1 : ax1;
+      const iz = aHoriz ? az1 : bz1;
+
+      const onA = ix >= aMinX - 0.1 && ix <= aMaxX + 0.1 && iz >= aMinZ - 0.1 && iz <= aMaxZ + 0.1;
+      const onB = ix >= bMinX - 0.1 && ix <= bMaxX + 0.1 && iz >= bMinZ - 0.1 && iz <= bMaxZ + 0.1;
+
+      if (onA && onB) {
+        const nid = getOrAddNode(ix, iz);
+        segNodeSet[i].add(nid);
+        segNodeSet[j].add(nid);
+      }
+    }
+  }
+
+  const segNodeIds: number[][] = [];
+  for (let i = 0; i < ROAD_SEGMENTS.length; i++) {
+    const [, z1, , z2] = ROAD_SEGMENTS[i];
+    const isHoriz = Math.abs(z1 - z2) < 0.1;
+    const sorted = Array.from(segNodeSet[i]).sort((idA, idB) =>
+      isHoriz ? nodes[idA].x - nodes[idB].x : nodes[idA].z - nodes[idB].z
+    );
+    segNodeIds.push(sorted);
+    for (let k = 0; k < sorted.length - 1; k++) {
+      const a = sorted[k];
+      const b = sorted[k + 1];
+      const cost = Math.hypot(nodes[b].x - nodes[a].x, nodes[b].z - nodes[a].z);
+      if (cost > 0.01) {
+        nodes[a].edges.push({ to: b, cost });
+        nodes[b].edges.push({ to: a, cost });
+      }
+    }
+  }
+
+  return { nodes, segNodeIds };
+}
+
+const ROAD_GRAPH = buildRoadGraph();
+
+function projectOntoRoad(px: number, pz: number): {
+  segIdx: number;
+  x: number;
+  z: number;
+  distSq: number;
+} {
+  let bestSeg = 0;
+  let bestX = px;
+  let bestZ = pz;
+  let bestDistSq = Infinity;
+
+  for (let i = 0; i < ROAD_SEGMENTS.length; i++) {
+    const [x1, z1, x2, z2] = ROAD_SEGMENTS[i];
+    const minX = Math.min(x1, x2);
+    const maxX = Math.max(x1, x2);
+    const minZ = Math.min(z1, z2);
+    const maxZ = Math.max(z1, z2);
+    const cx = Math.max(minX, Math.min(maxX, px));
+    const cz = Math.max(minZ, Math.min(maxZ, pz));
+    const dSq = (px - cx) ** 2 + (pz - cz) ** 2;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestSeg = i;
+      bestX = cx;
+      bestZ = cz;
+    }
+  }
+
+  return { segIdx: bestSeg, x: bestX, z: bestZ, distSq: bestDistSq };
+}
+
+function enclosingNodesForProjection(
+  segIdx: number,
+  px: number,
+  pz: number
+): Array<{ nodeId: number; cost: number }> {
+  const segIds = ROAD_GRAPH.segNodeIds[segIdx];
+  if (!segIds || segIds.length === 0) return [];
+  const [, z1, , z2] = ROAD_SEGMENTS[segIdx];
+  const isHoriz = Math.abs(z1 - z2) < 0.1;
+  const val = isHoriz ? px : pz;
+
+  for (let k = 0; k < segIds.length - 1; k++) {
+    const a = ROAD_GRAPH.nodes[segIds[k]];
+    const b = ROAD_GRAPH.nodes[segIds[k + 1]];
+    const av = isHoriz ? a.x : a.z;
+    const bv = isHoriz ? b.x : b.z;
+    if (val >= av - 0.15 && val <= bv + 0.15) {
+      const ca = Math.hypot(a.x - px, a.z - pz);
+      const cb = Math.hypot(b.x - px, b.z - pz);
+      return a.id === b.id ? [{ nodeId: a.id, cost: ca }] : [
+        { nodeId: a.id, cost: ca },
+        { nodeId: b.id, cost: cb },
+      ];
+    }
+  }
+
+  const first = ROAD_GRAPH.nodes[segIds[0]];
+  return [{ nodeId: first.id, cost: Math.hypot(first.x - px, first.z - pz) }];
+}
+
+/**
+ * Computes GTA-style road-following GPS waypoints from player (px, pz)
+ * along actual street segments to target (tx, tz), avoiding diagonal cuts across blocks.
+ */
+function computeRoadGpsRoute(
+  px: number,
+  pz: number,
+  tx: number,
+  tz: number
+): Array<{ x: number; z: number }> {
+  const startProj = projectOntoRoad(px, pz);
+  const endProj = projectOntoRoad(tx, tz);
+
+  const pts: Array<{ x: number; z: number }> = [{ x: px, z: pz }];
+
+  // Same road segment -> direct along the street!
+  if (startProj.segIdx === endProj.segIdx) {
+    if (Math.hypot(startProj.x - px, startProj.z - pz) > 1.8) {
+      pts.push({ x: startProj.x, z: startProj.z });
+    }
+    if (Math.hypot(endProj.x - startProj.x, endProj.z - startProj.z) > 1.0) {
+      pts.push({ x: endProj.x, z: endProj.z });
+    }
+    if (Math.hypot(tx - endProj.x, tz - endProj.z) > 1.8) {
+      pts.push({ x: tx, z: tz });
+    }
+    return pts;
+  }
+
+  const n = ROAD_GRAPH.nodes.length;
+  const startVirtual = n;
+  const endVirtual = n + 1;
+  const dist = new Float64Array(n + 2).fill(Infinity);
+  const prev = new Int32Array(n + 2).fill(-1);
+  const visited = new Uint8Array(n + 2);
+
+  dist[startVirtual] = 0;
+
+  const startLinks = enclosingNodesForProjection(startProj.segIdx, startProj.x, startProj.z);
+  for (const link of startLinks) {
+    dist[link.nodeId] = link.cost;
+    prev[link.nodeId] = startVirtual;
+  }
+
+  const endLinks = enclosingNodesForProjection(endProj.segIdx, endProj.x, endProj.z);
+  const endLinkMap = new Map<number, number>();
+  for (const link of endLinks) {
+    endLinkMap.set(link.nodeId, link.cost);
+  }
+
+  for (let step = 0; step < n + 2; step++) {
+    let u = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < n + 2; i++) {
+      if (!visited[i] && dist[i] < bestD) {
+        bestD = dist[i];
+        u = i;
+      }
+    }
+    if (u === -1 || u === endVirtual) break;
+    visited[u] = 1;
+
+    if (u < n) {
+      const node = ROAD_GRAPH.nodes[u];
+      for (const e of node.edges) {
+        const alt = bestD + e.cost;
+        if (alt < dist[e.to]) {
+          dist[e.to] = alt;
+          prev[e.to] = u;
+        }
+      }
+      const toEndCost = endLinkMap.get(u);
+      if (toEndCost !== undefined) {
+        const alt = bestD + toEndCost;
+        if (alt < dist[endVirtual]) {
+          dist[endVirtual] = alt;
+          prev[endVirtual] = u;
+        }
+      }
+    }
+  }
+
+  if (prev[endVirtual] === -1) {
+    // Fallback if unreachable
+    pts.push({ x: tx, z: tz });
+    return pts;
+  }
+
+  const chain: number[] = [];
+  let cur = prev[endVirtual];
+  while (cur !== -1 && cur !== startVirtual) {
+    chain.push(cur);
+    cur = prev[cur];
+  }
+  chain.reverse();
+
+  if (Math.hypot(startProj.x - px, startProj.z - pz) > 1.8) {
+    pts.push({ x: startProj.x, z: startProj.z });
+  }
+  for (const nid of chain) {
+    const node = ROAD_GRAPH.nodes[nid];
+    const last = pts[pts.length - 1];
+    if (Math.hypot(node.x - last.x, node.z - last.z) > 0.5) {
+      pts.push({ x: node.x, z: node.z });
+    }
+  }
+  const lastBeforeEnd = pts[pts.length - 1];
+  if (Math.hypot(endProj.x - lastBeforeEnd.x, endProj.z - lastBeforeEnd.z) > 0.5) {
+    pts.push({ x: endProj.x, z: endProj.z });
+  }
+  if (Math.hypot(tx - endProj.x, tz - endProj.z) > 1.8) {
+    pts.push({ x: tx, z: tz });
+  }
+  return pts;
+}
+
 interface LandmarkMeta {
   color: string;
   shortLabel: string;
@@ -399,7 +666,41 @@ export function Minimap({
           drawHouseGlyph(ctx, hx, hy, 5.2);
         }
       } else if (objective) {
-        // GTA-style yellow/pink directional route line + objective triangle ONLY for active mission
+        // GTA-style road-following dotted GPS route along actual streets -> turns cleanly at corners!
+        const routePts = computeRoadGpsRoute(px, pz, objective.x, objective.z);
+
+        if (routePts.length >= 2) {
+          ctx.save();
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+
+          // Subtle dark outline beneath dotted road route for crisp readability over grey asphalt
+          ctx.beginPath();
+          routePts.forEach((pt, idx) => {
+            const rx = center + (pt.x - px) * scale;
+            const ry = center + (pt.z - pz) * scale;
+            if (idx === 0) ctx.moveTo(rx, ry);
+            else ctx.lineTo(rx, ry);
+          });
+          ctx.lineWidth = 4.2;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+          ctx.stroke();
+
+          // Bright yellow dotted GPS route following every road turn cleanly
+          ctx.setLineDash([4.5, 3.2]);
+          ctx.beginPath();
+          routePts.forEach((pt, idx) => {
+            const rx = center + (pt.x - px) * scale;
+            const ry = center + (pt.z - pz) * scale;
+            if (idx === 0) ctx.moveTo(rx, ry);
+            else ctx.lineTo(rx, ry);
+          });
+          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.94)';
+          ctx.stroke();
+          ctx.restore();
+        }
+
         const dx = objective.x - px;
         const dz = objective.z - pz;
         const distWorld = Math.hypot(dx, dz);
@@ -410,17 +711,6 @@ export function Minimap({
         const angle = Math.atan2(dz, dx);
         const mx = center + Math.cos(angle) * drawDistPx;
         const my = center + Math.sin(angle) * drawDistPx;
-
-        // Subtle GTA route guide line from player center to mission objective
-        ctx.save();
-        ctx.setLineDash([4, 3]);
-        ctx.beginPath();
-        ctx.moveTo(center, center);
-        ctx.lineTo(mx, my);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
-        ctx.stroke();
-        ctx.restore();
 
         const pulse = 0.65 + 0.35 * Math.sin(performance.now() * 0.009);
         ctx.beginPath();
