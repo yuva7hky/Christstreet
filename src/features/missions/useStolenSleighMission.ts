@@ -240,6 +240,7 @@ export function useStolenSleighMission({
   const alertTimerRef = useRef<number | null>(null);
   const lastSyncSentRef = useRef<number>(0);
   const lastDriveSyncRef = useRef<number>(0);
+  const lastDriveSyncReceivedAtRef = useRef<number>(0);
   const isDrivingSleighRef = useRef<boolean>(false);
   const isSleighPassengerRef = useRef<boolean>(false);
   const isHostRef = useRef<boolean>(true);
@@ -287,6 +288,11 @@ export function useStolenSleighMission({
     runtimeRef.current.phase = next;
     setPhase(next);
   }, []);
+
+  const showBannerRef = useRef(showBanner);
+  showBannerRef.current = showBanner;
+  const commitPhaseRef = useRef(commitPhase);
+  commitPhaseRef.current = commitPhase;
 
   const eligibleCoopFriends = useMemo(
     () =>
@@ -353,6 +359,9 @@ export function useStolenSleighMission({
     },
     [commitPhase, forceDismountBike, isRidingBike, onBalanceChange, residentId, showBanner]
   );
+
+  const startMissionPlaybackRef = useRef(startMissionPlayback);
+  startMissionPlaybackRef.current = startMissionPlayback;
 
   const openMissionPreview = useCallback(() => {
     if (disabled || isOtherMissionActive) return;
@@ -811,7 +820,7 @@ export function useStolenSleighMission({
       };
       if (!payload || payload.sessionId !== sessionId) return;
       if (payload.partnerId === residentId && runtimeRef.current.phase === 'PARTY_LOBBY') {
-        startMissionPlayback('coop', sessionId, false, payload.hostId);
+        startMissionPlaybackRef.current('coop', sessionId, false, payload.hostId);
       }
     });
 
@@ -822,7 +831,9 @@ export function useStolenSleighMission({
           | 'board_passenger'
           | 'dismount'
           | 'monster_hit'
-          | 'sleigh_knockoff';
+          | 'sleigh_knockoff'
+          | 'chase_started'
+          | 'sleigh_delivered';
         actorId: string;
         wasAtCave?: boolean;
         x?: number;
@@ -845,7 +856,7 @@ export function useStolenSleighMission({
           waitMoveOriginRef.current = { x: r.sleighX, z: r.sleighZ, elapsed: 0 };
           r.attackCooldown = Math.max(r.attackCooldown, 3.0);
           r.monsterAnim = r.sleighPassengerId ? 'roar' : 'idle';
-          showBanner(
+          showBannerRef.current(
             r.sleighPassengerId
               ? 'BOTH READY! DRIVER: MOVE SLEIGH FORWARD!'
               : 'PARTNER IS DRIVER! SIT BACK TO DEFEND WITH SNOWBALLS!',
@@ -854,14 +865,14 @@ export function useStolenSleighMission({
         } else if (act.wasAtCave) {
           r.roarTimer = 0.7;
           r.monsterAnim = 'roar';
-          showBanner('TEAMMATE TAKING SLEIGH! GET ON & DEFEND!', 3000);
+          showBannerRef.current('TEAMMATE TAKING SLEIGH! GET ON & DEFEND!', 3000);
         }
         setObjectiveText(
           r.sleighPassengerId
             ? 'ESCAPE TO SANTA WORKSHOP!'
             : 'BOARD THE SLEIGH REAR SEAT!'
         );
-        commitPhase('ESCAPING_TO_WORKSHOP');
+        commitPhaseRef.current('ESCAPING_TO_WORKSHOP');
       } else if (act.kind === 'board_passenger') {
         r.sleighState = 'driven';
         r.sleighPassengerId = act.actorId;
@@ -874,7 +885,7 @@ export function useStolenSleighMission({
           waitMoveOriginRef.current = { x: r.sleighX, z: r.sleighZ, elapsed: 0 };
           r.attackCooldown = Math.max(r.attackCooldown, 3.0);
           r.monsterAnim = r.sleighDriverId ? 'roar' : 'idle';
-          showBanner(
+          showBannerRef.current(
             r.sleighDriverId
               ? 'BOTH SEATED! DRIVE FORWARD TO START THE CHASE!'
               : 'PARTNER IN BACK SEAT! BOARD FRONT SEAT TO DRIVE!',
@@ -884,7 +895,41 @@ export function useStolenSleighMission({
           r.roarTimer = 0.7;
           r.monsterAnim = 'roar';
         }
-        commitPhase('ESCAPING_TO_WORKSHOP');
+        commitPhaseRef.current('ESCAPING_TO_WORKSHOP');
+      } else if (act.kind === 'chase_started') {
+        waitingForMoveRef.current = false;
+        bothSeatedArmedRef.current = false;
+        r.roarTimer = 0.45;
+        r.attackCooldown = 1.4;
+        setObjectiveText('MONSTER CHASING! BACK SEAT: SHOOT SNOWBALLS AT THE TROLL!');
+        showBannerRef.current('MONSTER IS CHASING! BACK SEAT: ATTACK WITH SNOWBALLS!', 2800);
+      } else if (act.kind === 'sleigh_delivered') {
+        r.sleighState = 'delivered';
+        r.sleighX = SLEIGH_WORKSHOP_HOME.x;
+        r.sleighZ = SLEIGH_WORKSHOP_HOME.z;
+        r.sleighRotY = SLEIGH_WORKSHOP_HOME.rotY;
+        r.sleighSpeed = 0;
+        r.sleighDriverId = null;
+        r.sleighPassengerId = null;
+        ridingSpeedRef.current = null;
+        defenderAimRef.current.active = false;
+        setIsDrivingSleigh(false);
+        setIsSleighPassenger(false);
+        setDriverTaken(false);
+        setPassengerTaken(false);
+        setNearCaveOrParkedSleigh(false);
+        playerStateRef.current.x = SLEIGH_WORKSHOP_HOME.x + 2.6;
+        playerStateRef.current.z = SLEIGH_WORKSHOP_HOME.z + 2.6;
+        playerStateRef.current.y = getGroundSurfaceAt(
+          playerStateRef.current.x,
+          playerStateRef.current.z
+        ).groundY;
+        playerStateRef.current.anim = 'idle';
+        r.deliveryCelebTimer = 2.2;
+        if (!r.monsterDefeated) r.monsterAnim = 'walk';
+        setObjectiveText('SLEIGH RETURNED TO SANTA!');
+        commitPhaseRef.current('SLEIGH_DELIVERED');
+        showBannerRef.current('SANTA GOT HIS 4-REINDEER SLEIGH BACK!', 2600);
       } else if (act.kind === 'sleigh_knockoff') {
         if (isDrivingSleighRef.current || isSleighPassengerRef.current) {
           dismountSleigh();
@@ -900,8 +945,8 @@ export function useStolenSleighMission({
         r.reboardTimer = SLEIGH_REBOARD_SECONDS;
         setReboardSecondsLeft(SLEIGH_REBOARD_SECONDS);
         r.monsterAnim = 'idle';
-        commitPhase('WAITING_REBOARD');
-        showBanner('MONSTER SWIPE! BOTH RE-BOARD THE SLEIGH!', 2800);
+        commitPhaseRef.current('WAITING_REBOARD');
+        showBannerRef.current('MONSTER SWIPE! BOTH RE-BOARD THE SLEIGH!', 2800);
       } else if (act.kind === 'dismount') {
         if (r.sleighDriverId === act.actorId) {
           r.sleighDriverId = null;
@@ -931,12 +976,15 @@ export function useStolenSleighMission({
           r.monsterDefeated = true;
           r.monsterStunnedTimer = 0;
           r.monsterAnim = 'defeated';
-          showBanner('TEAMMATE KNOCKED OUT THE MONSTER! DRIVE HOME!', 3200);
+          showBannerRef.current('TEAMMATE KNOCKED OUT THE MONSTER! DRIVE HOME!', 3200);
         } else {
           r.monsterStunnedTimer = SLEIGH_MONSTER_STUN_SECONDS;
           r.monsterAnim = 'stunned';
           r.attackCooldown = Math.max(r.attackCooldown, SLEIGH_MONSTER_STUN_SECONDS + 1.0);
-          showBanner(`DIRECT HIT! MONSTER KNOCKED DOWN! HP: ${nextHp}/${SLEIGH_MONSTER_MAX_HP}`, 1800);
+          showBannerRef.current(
+            `DIRECT HIT! MONSTER KNOCKED DOWN! HP: ${nextHp}/${SLEIGH_MONSTER_MAX_HP}`,
+            1800
+          );
         }
       }
     });
@@ -951,6 +999,7 @@ export function useStolenSleighMission({
       };
       if (!d || d.actorId === residentId || isDrivingSleighRef.current) return;
       const r = runtimeRef.current;
+      lastDriveSyncReceivedAtRef.current = performance.now();
       r.sleighX = d.sleighX;
       r.sleighZ = d.sleighZ;
       r.sleighRotY = d.sleighRotY;
@@ -995,7 +1044,6 @@ export function useStolenSleighMission({
         r.monsterStunnedTimer = sync.monsterStunnedTimer;
       }
       if (sync.sleighState) r.sleighState = sync.sleighState;
-      if (typeof sync.sleighSpeed === 'number') r.sleighSpeed = sync.sleighSpeed;
       if (sync.sleighDriverId !== undefined) {
         r.sleighDriverId = sync.sleighDriverId;
         setDriverTaken(Boolean(sync.sleighDriverId));
@@ -1004,13 +1052,18 @@ export function useStolenSleighMission({
         r.sleighPassengerId = sync.sleighPassengerId;
         setPassengerTaken(Boolean(sync.sleighPassengerId));
       }
-      if (sync.sleighDriverId !== residentId) {
+      if (
+        sync.sleighDriverId !== residentId &&
+        !isDrivingSleighRef.current &&
+        performance.now() - lastDriveSyncReceivedAtRef.current > 180
+      ) {
+        if (typeof sync.sleighSpeed === 'number') r.sleighSpeed = sync.sleighSpeed;
         if (typeof sync.sleighX === 'number') r.sleighX = sync.sleighX;
         if (typeof sync.sleighZ === 'number') r.sleighZ = sync.sleighZ;
         if (typeof sync.sleighRotY === 'number') r.sleighRotY = sync.sleighRotY;
       }
       if (sync.phase && sync.phase !== r.phase && r.phase !== 'PLAYER_RECOVERY') {
-        commitPhase(sync.phase);
+        commitPhaseRef.current(sync.phase);
       }
     });
 
@@ -1021,7 +1074,7 @@ export function useStolenSleighMission({
       supabase.removeChannel(ch);
       setCoopChannel(null);
     };
-  }, [commitPhase, mode, residentId, sessionId, showBanner, startMissionPlayback]);
+  }, [mode, residentId, sessionId]);
 
   // Monitor Co-op friend online state & disconnect safely
   useEffect(() => {
@@ -1246,7 +1299,7 @@ export function useStolenSleighMission({
         }
       }
 
-      // 5. Driven Sleigh + Rear Defender Seating & Reindeer Speed Sync
+      // 5. Driven Sleigh + Rear Defender Seating & Redundant Driver-Sync Tracking
       if (r.sleighState === 'driven') {
         if (isDrivingSleighRef.current && r.sleighDriverId === residentId) {
           r.sleighX = p.x;
@@ -1254,38 +1307,39 @@ export function useStolenSleighMission({
           r.sleighRotY = p.rotY;
           r.sleighSpeed = Math.hypot(p.vx, p.vz);
           p.anim = 'sit';
-        } else if (isSleighPassengerRef.current) {
-          // Follow either Co-op remote driver or local sleigh coords
-          if (r.sleighDriverId) {
-            const driverRemote = remoteMapRef.current.get(r.sleighDriverId);
-            if (driverRemote) {
-              const prevX = r.sleighX;
-              const prevZ = r.sleighZ;
-              r.sleighX = driverRemote.currentX;
-              r.sleighZ = driverRemote.currentZ;
-              r.sleighRotY = driverRemote.currentRotY;
-              r.sleighSpeed = clampedDt > 0 ? Math.hypot(r.sleighX - prevX, r.sleighZ - prevZ) / clampedDt : 0;
+        } else {
+          // Non-driving Co-op client (or Passenger): track sleigh from coopChannel OR worldChannel remoteMapRef fallback!
+          if (r.sleighDriverId && r.sleighDriverId !== residentId) {
+            const staleDriveSync =
+              performance.now() - lastDriveSyncReceivedAtRef.current > 200;
+            if (staleDriveSync) {
+              const driverRemote = remoteMapRef.current.get(r.sleighDriverId);
+              if (driverRemote) {
+                const prevX = r.sleighX;
+                const prevZ = r.sleighZ;
+                r.sleighX = driverRemote.currentX;
+                r.sleighZ = driverRemote.currentZ;
+                r.sleighRotY = driverRemote.currentRotY;
+                r.sleighSpeed =
+                  clampedDt > 0
+                    ? Math.hypot(r.sleighX - prevX, r.sleighZ - prevZ) / clampedDt
+                    : 0;
+              }
             }
           } else {
             r.sleighSpeed = 0;
           }
-          // Perched cleanly on the rear sleigh platform step facing 180° BACKWARD toward Troll
-          p.x = r.sleighX - Math.sin(r.sleighRotY) * SLEIGH_PASSENGER_BACK_OFFSET;
-          p.z = r.sleighZ - Math.cos(r.sleighRotY) * SLEIGH_PASSENGER_BACK_OFFSET;
-          p.y = getGroundSurfaceAt(p.x, p.z).groundY;
-          p.rotY = r.sleighRotY + Math.PI;
-          p.vx = 0;
-          p.vz = 0;
-          p.anim = 'sit';
-        } else if (r.sleighDriverId && mode === 'coop') {
-          const driverRemote = remoteMapRef.current.get(r.sleighDriverId);
-          if (driverRemote && r.sleighSpeed === 0 && r.sleighDriverId !== residentId) {
-            r.sleighX = driverRemote.currentX;
-            r.sleighZ = driverRemote.currentZ;
-            r.sleighRotY = driverRemote.currentRotY;
+
+          if (isSleighPassengerRef.current) {
+            // Perched cleanly on the rear sleigh platform step facing 180° BACKWARD toward Troll
+            p.x = r.sleighX - Math.sin(r.sleighRotY) * SLEIGH_PASSENGER_BACK_OFFSET;
+            p.z = r.sleighZ - Math.cos(r.sleighRotY) * SLEIGH_PASSENGER_BACK_OFFSET;
+            p.y = getGroundSurfaceAt(p.x, p.z).groundY;
+            p.rotY = r.sleighRotY + Math.PI;
+            p.vx = 0;
+            p.vz = 0;
+            p.anim = 'sit';
           }
-        } else {
-          r.sleighSpeed = 0;
         }
       }
 
@@ -1493,6 +1547,13 @@ export function useStolenSleighMission({
             if (needTwoCoopSeats) {
               setObjectiveText('MONSTER CHASING! BACK SEAT: SHOOT SNOWBALLS AT THE TROLL!');
               showBanner('MONSTER IS CHASING! BACK SEAT: ATTACK WITH SNOWBALLS!', 2800);
+              coopChannel
+                ?.send({
+                  type: 'broadcast',
+                  event: 'sleigh_action',
+                  payload: { kind: 'chase_started', actorId: residentId },
+                })
+                .catch(() => {});
             }
           }
         }
@@ -1608,7 +1669,7 @@ export function useStolenSleighMission({
         (r.phase === 'ESCAPING_TO_WORKSHOP' || r.phase === 'SLEIGH_RESCUED') &&
         r.sleighState === 'driven' &&
         Math.hypot(r.sleighX - SLEIGH_WORKSHOP_HOME.x, r.sleighZ - SLEIGH_WORKSHOP_HOME.z) <=
-          7.5
+          8.0
       ) {
         r.sleighState = 'delivered';
         r.sleighX = SLEIGH_WORKSHOP_HOME.x;
@@ -1624,6 +1685,25 @@ export function useStolenSleighMission({
         setDriverTaken(false);
         setPassengerTaken(false);
         setNearCaveOrParkedSleigh(false);
+
+        // Place player cleanly beside Santa (outside the returned sleigh collider)
+        p.x = SLEIGH_WORKSHOP_HOME.x + 2.6;
+        p.z = SLEIGH_WORKSHOP_HOME.z + 2.6;
+        p.y = getGroundSurfaceAt(p.x, p.z).groundY;
+        p.rotY = -0.8;
+        p.vx = 0;
+        p.vz = 0;
+        p.anim = 'idle';
+
+        if (mode === 'coop') {
+          coopChannel
+            ?.send({
+              type: 'broadcast',
+              event: 'sleigh_action',
+              payload: { kind: 'sleigh_delivered', actorId: residentId },
+            })
+            .catch(() => {});
+        }
 
         r.deliveryCelebTimer = 2.2;
         if (!r.monsterDefeated) r.monsterAnim = 'walk';
@@ -1667,10 +1747,10 @@ export function useStolenSleighMission({
         }
       }
 
-      // 11a. Smooth 25 Hz Co-op Driver Sleigh Broadcast (even if Guest is driving!)
+      // 11a. Smooth 15 Hz Co-op Driver Sleigh Broadcast (works for either Host or Guest driver!)
       if (mode === 'coop' && isDrivingSleighRef.current && coopChannel) {
         const now = performance.now();
-        if (now - lastDriveSyncRef.current >= 40) {
+        if (now - lastDriveSyncRef.current >= 65) {
           lastDriveSyncRef.current = now;
           coopChannel
             .send({
@@ -1688,10 +1768,10 @@ export function useStolenSleighMission({
         }
       }
 
-      // 11b. Host Co-op Broadcast Sync (~20 Hz during chase)
+      // 11b. Host Co-op Broadcast Sync (~10 Hz to stay well under Supabase Realtime rate limits)
       if (mode === 'coop' && isHostRef.current && coopChannel) {
         const now = performance.now();
-        if (now - lastSyncSentRef.current >= 50) {
+        if (now - lastSyncSentRef.current >= 95) {
           lastSyncSentRef.current = now;
           coopChannel
             .send({

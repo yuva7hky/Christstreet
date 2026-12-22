@@ -286,11 +286,13 @@ export function DynamicCameraController({
 
     if (isSleighCinematic && sleighRuntimeRef) {
       const s = sleighRuntimeRef.current;
-      const focusX = (s.monsterX + s.sleighX) * 0.5;
-      const focusZ = (s.monsterZ + s.sleighZ) * 0.5;
-      const desiredCamX = focusX + 9.5;
-      const desiredCamY = 6.8;
-      const desiredCamZ = focusZ + 8.0;
+      const isDeliveryCinematic =
+        s.phase === 'SLEIGH_DELIVERED' || s.phase === 'MISSION_COMPLETED';
+      const focusX = isDeliveryCinematic ? s.sleighX : (s.monsterX + s.sleighX) * 0.5;
+      const focusZ = isDeliveryCinematic ? s.sleighZ : (s.monsterZ + s.sleighZ) * 0.5;
+      const desiredCamX = focusX + (isDeliveryCinematic ? 10.5 : 9.5);
+      const desiredCamY = isDeliveryCinematic ? 7.2 : 6.8;
+      const desiredCamZ = focusZ + (isDeliveryCinematic ? 7.5 : 8.0);
       const alpha = 1 - Math.exp(-5.0 * clampedDt);
       camState.camX += (desiredCamX - camState.camX) * alpha;
       camState.camY += (desiredCamY - camState.camY) * alpha;
