@@ -16,9 +16,57 @@ interface UseRemotePlayersOptions {
 }
 
 /**
+ * Pure session-isolation filter tested across Solo, Co-op, Multiplayer Race, and 20+ player public rooms.
+ * - Solo mission (`hideAll`): sees 0 remote players.
+ * - Shared group mission (`localMissionSessionId` set): sees ONLY teammates sharing that exact `missionSessionId`.
+ * - Public village (`localMissionSessionId` null): sees ONLY public players not inside any mission.
+ */
+export function partitionRemotePlayersBySession(
+  onlinePlayers: PresencePlayerMeta[],
+  localResidentId: string,
+  hideAllRemotePlayers: boolean,
+  localMissionSessionId: string | null
+): {
+  visibleMetas: PresencePlayerMeta[];
+  allowedIds: Set<string>;
+  hiddenIds: Set<string>;
+} {
+  const visibleMetas: PresencePlayerMeta[] = [];
+  const allowedIds = new Set<string>();
+  const hiddenIds = new Set<string>();
+
+  for (const meta of onlinePlayers) {
+    if (meta.residentId === localResidentId) continue;
+
+    if (hideAllRemotePlayers) {
+      hiddenIds.add(meta.residentId);
+      continue;
+    }
+
+    if (localMissionSessionId) {
+      if (meta.missionSessionId === localMissionSessionId) {
+        visibleMetas.push(meta);
+        allowedIds.add(meta.residentId);
+      } else {
+        hiddenIds.add(meta.residentId);
+      }
+    } else {
+      if (meta.inMission || meta.missionSessionId) {
+        hiddenIds.add(meta.residentId);
+      } else {
+        visibleMetas.push(meta);
+        allowedIds.add(meta.residentId);
+      }
+    }
+  }
+
+  return { visibleMetas, allowedIds, hiddenIds };
+}
+
+/**
  * Maintains interpolated remote player state in mutable refs while exposing
  * only the active remote player ID list to React when players join or leave.
- * Supports solo isolation AND 2-player co-op session visibility without altering public world.
+ * Supports solo isolation AND multi-group mission visibility without leaking into public world.
  */
 export function useRemotePlayers({
   channel,
@@ -29,29 +77,30 @@ export function useRemotePlayers({
 }: UseRemotePlayersOptions) {
   const remoteMapRef = useRef<Map<string, RemotePlayerRuntime>>(new Map());
   const hiddenMissionIdsRef = useRef<Set<string>>(new Set());
+  const allowedIdsRef = useRef<Set<string>>(new Set());
+  const hideAllRef = useRef<boolean>(hideAllRemotePlayers);
+  const localSessionRef = useRef<string | null>(localMissionSessionId);
+  hideAllRef.current = hideAllRemotePlayers;
+  localSessionRef.current = localMissionSessionId;
+
   const [remoteIds, setRemoteIds] = useState<string[]>([]);
 
   // Sync presence additions & removals cleanly
   useEffect(() => {
     const activeIds = new Set<string>();
-    const missionHidden = new Set<string>();
     const map = remoteMapRef.current;
 
-    for (const meta of onlinePlayers) {
-      if (meta.residentId === localResidentId) continue;
+    const { visibleMetas, allowedIds, hiddenIds } = partitionRemotePlayersBySession(
+      onlinePlayers,
+      localResidentId,
+      hideAllRemotePlayers,
+      localMissionSessionId
+    );
 
-      const sameCoopSession =
-        Boolean(localMissionSessionId) &&
-        meta.missionSessionId === localMissionSessionId;
+    hiddenMissionIdsRef.current = hiddenIds;
+    allowedIdsRef.current = allowedIds;
 
-      if (!sameCoopSession && (meta.inMission || meta.missionSessionId)) {
-        missionHidden.add(meta.residentId);
-        continue;
-      }
-      if (hideAllRemotePlayers && !sameCoopSession) {
-        missionHidden.add(meta.residentId);
-        continue;
-      }
+    for (const meta of visibleMetas) {
       activeIds.add(meta.residentId);
 
       const existing = map.get(meta.residentId);
@@ -79,8 +128,6 @@ export function useRemotePlayers({
       }
     }
 
-    hiddenMissionIdsRef.current = missionHidden;
-
     for (const key of Array.from(map.keys())) {
       if (!activeIds.has(key)) {
         map.delete(key);
@@ -99,8 +146,10 @@ export function useRemotePlayers({
       if (
         !p ||
         p.residentId === localResidentId ||
+        hideAllRef.current ||
         hiddenMissionIdsRef.current.has(p.residentId) ||
-        (hideAllRemotePlayers && !localMissionSessionId)
+        (localSessionRef.current !== null && !allowedIdsRef.current.has(p.residentId)) ||
+        !allowedIdsRef.current.has(p.residentId)
       ) {
         return;
       }
@@ -143,7 +192,15 @@ export function useRemotePlayers({
 
     channel.on('broadcast', { event: 'player_chat' }, (msg) => {
       const c = msg.payload as PlayerChatBroadcast | undefined;
-      if (!c || c.residentId === localResidentId || !c.message) return;
+      if (
+        !c ||
+        c.residentId === localResidentId ||
+        !c.message ||
+        hideAllRef.current ||
+        !allowedIdsRef.current.has(c.residentId)
+      ) {
+        return;
+      }
       const existing = remoteMapRef.current.get(c.residentId);
       if (existing) {
         existing.chatMessage = c.message;

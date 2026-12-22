@@ -272,6 +272,20 @@ export function useBikeRaceGame({
     resetToVillage();
   }, [resetToVillage]);
 
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
+  const isOtherMissionActiveRef = useRef(isOtherMissionActive);
+  isOtherMissionActiveRef.current = isOtherMissionActive;
+  const isRidingVillageBikeRef = useRef(isRidingVillageBike);
+  isRidingVillageBikeRef.current = isRidingVillageBike;
+  const forceDismountVillageBikeRef = useRef(forceDismountVillageBike);
+  forceDismountVillageBikeRef.current = forceDismountVillageBike;
+  const onBalanceChangeRef = useRef(onBalanceChange);
+  onBalanceChangeRef.current = onBalanceChange;
+  const setupMultiplayerChannelRef = useRef<(sId: string, hostId: string) => void>(() => {});
+  const showBannerRef = useRef(showBanner);
+  showBannerRef.current = showBanner;
+
   const finishRaceAsWinner = useCallback(async () => {
     if (winnerClaimedRef.current) return;
     winnerClaimedRef.current = true;
@@ -524,6 +538,8 @@ export function useBikeRaceGame({
     [cleanupRaceChannel, finishRaceAsFailed, residentId, showBanner]
   );
 
+  setupMultiplayerChannelRef.current = setupMultiplayerChannel;
+
   const openMultiplayerLobby = useCallback(() => {
     if (isOtherMissionActive || disabled) return;
     const newSessionId = `race-mp-${residentId.slice(0, 6)}-${Date.now().toString(36)}`;
@@ -769,7 +785,7 @@ export function useBikeRaceGame({
     }
   }, [playerStateRef, residentId, ridingSpeedRef, showBanner, speedMultiplierRef, username]);
 
-  // Listen to worldChannel invites & party roster updates
+  // Listen to worldChannel invites & party roster updates (registered cleanly once per channel)
   useEffect(() => {
     if (!worldChannel) return;
 
@@ -781,7 +797,13 @@ export function useBikeRaceGame({
         hostUsername: string;
       };
       if (!d || d.targetResidentId !== residentId) return;
-      if (phaseRef.current !== 'IDLE' || isOtherMissionActive || disabled) return;
+      if (
+        phaseRef.current !== 'IDLE' ||
+        isOtherMissionActiveRef.current ||
+        disabledRef.current
+      ) {
+        return;
+      }
       setPendingInvite({
         sessionId: d.sessionId,
         hostResidentId: d.hostResidentId,
@@ -849,10 +871,10 @@ export function useBikeRaceGame({
       if (!d || d.sessionId !== sessionIdRef.current) return;
       if (!d.participants.some((pt) => pt.residentId === residentId)) return;
 
-      if (isRidingVillageBike) {
-        forceDismountVillageBike();
+      if (isRidingVillageBikeRef.current) {
+        forceDismountVillageBikeRef.current();
       }
-      setupMultiplayerChannel(d.sessionId, d.hostResidentId);
+      setupMultiplayerChannelRef.current(d.sessionId, d.hostResidentId);
 
       // Stagger arriving players neatly near the pink portal beside the grid bikes
       const myIdx = Math.max(
@@ -890,12 +912,12 @@ export function useBikeRaceGame({
       seatedRef.current = false;
       setPhase('GRID_BOARDING');
       phaseRef.current = 'GRID_BOARDING';
-      showBanner(`${d.participants.length} Bullet Bikes ready! Walk up & Enter a bike!`);
+      showBannerRef.current(`${d.participants.length} Bullet Bikes ready! Walk up & Enter a bike!`);
 
       void startBikeRaceAttempt(residentId, 'multiplayer', d.sessionId, d.participants.length).then(
         (res) => {
           attemptIdRef.current = res.attemptId;
-          onBalanceChange(res.balance);
+          onBalanceChangeRef.current(res.balance);
         }
       );
     };
@@ -904,18 +926,7 @@ export function useBikeRaceGame({
     worldChannel.on('broadcast', { event: 'bike_race_invite_reply' }, onReply);
     worldChannel.on('broadcast', { event: 'bike_race_party_sync' }, onPartySync);
     worldChannel.on('broadcast', { event: 'bike_race_enter_grid' }, onEnterGrid);
-  }, [
-    disabled,
-    forceDismountVillageBike,
-    isOtherMissionActive,
-    isRidingVillageBike,
-    onBalanceChange,
-    playerStateRef,
-    residentId,
-    setupMultiplayerChannel,
-    showBanner,
-    worldChannel,
-  ]);
+  }, [playerStateRef, residentId, worldChannel]);
 
   // Keyboard `E` handler for Pink Portal + Grid Bike Boarding
   useEffect(() => {
