@@ -23,6 +23,8 @@ import { useSnowballFight } from './features/games/useSnowballFight';
 import { InteractionRegistry } from './features/interactions/interactionRegistry';
 import { useInteractionDetector } from './features/interactions/useInteractionDetector';
 import {
+  SLEIGH_DRIVER_OFFSET_Y,
+  SLEIGH_PASSENGER_OFFSET_Y,
   SLEIGH_WORKSHOP_HOME,
   type StolenSleighMode,
 } from './features/missions/stolenSleighTypes';
@@ -558,9 +560,9 @@ export function App() {
         stopAutoRun();
       }
       if (stolenSleigh.isDrivingSleigh) {
-        riderOffsetYRef.current = 0.38;
+        riderOffsetYRef.current = SLEIGH_DRIVER_OFFSET_Y;
       } else if (stolenSleigh.isSleighPassenger) {
-        riderOffsetYRef.current = 0.48;
+        riderOffsetYRef.current = SLEIGH_PASSENGER_OFFSET_Y;
       } else if (bikeRace.isSeatedOnRaceBike) {
         riderOffsetYRef.current = VEHICLE_CATALOG.motorcycle.riderOffsetY;
       } else if (!ridingBike && !passengerDriver) {
@@ -812,6 +814,7 @@ export function App() {
           hideStolenSleigh={stolenSleigh.isPrivateMissionActive}
           isSleighCinematic={stolenSleigh.isCinematicActive}
           isDrivingSleigh={stolenSleigh.isDrivingSleigh}
+          isSleighPassenger={stolenSleigh.isSleighPassenger}
           isSleighRearDefenderAim={
             stolenSleigh.isSleighPassenger &&
             stolenSleigh.defenderAmmo > 0 &&

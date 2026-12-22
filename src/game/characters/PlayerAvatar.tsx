@@ -16,6 +16,7 @@ interface PlayerAvatarProps {
   stateRef: React.MutableRefObject<PlayerRuntimeState>;
   riderOffsetYRef?: React.MutableRefObject<number>;
   ridingVehicleKind?: VehicleKind | null;
+  sleighSeat?: 'driver' | 'passenger' | null;
   isPassenger?: boolean;
   carryingGift?: boolean;
   holdingSnowball?: boolean;
@@ -35,6 +36,7 @@ export function PlayerAvatar({
   stateRef,
   riderOffsetYRef,
   ridingVehicleKind = null,
+  sleighSeat = null,
   isPassenger = false,
   carryingGift = false,
   holdingSnowball = false,
@@ -71,6 +73,7 @@ export function PlayerAvatar({
         appearance={appearance}
         animRef={animRef}
         ridingVehicleKind={ridingVehicleKind}
+        sleighSeat={sleighSeat}
         isPassenger={isPassenger}
         carryingGift={carryingGift}
         holdingSnowball={holdingSnowball}

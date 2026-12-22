@@ -3,6 +3,12 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { DEFAULT_AVATAR_APPEARANCE } from '../../config/gameConfig';
 import { VEHICLE_CATALOG, type VehicleKind } from '../../data/bikes';
+import {
+  SLEIGH_DRIVER_OFFSET_Y,
+  SLEIGH_PASSENGER_BACK_OFFSET,
+  SLEIGH_PASSENGER_OFFSET_Y,
+  type StolenSleighRuntimeState,
+} from '../../features/missions/stolenSleighTypes';
 import type { RemotePlayerRuntime } from '../../features/multiplayer/multiplayerTypes';
 import { useGLBAsset } from '../../lib/assetLoader';
 import type { AvatarAnimationState, PlayerRuntimeState } from '../../types/game';
@@ -34,12 +40,16 @@ function RemotePlayerAvatar({
   localResidentId,
   localPlayerStateRef,
   localVehicleKind,
+  sleighRuntimeRef,
+  isInSleighMission,
 }: {
   residentId: string;
   remoteMapRef: React.MutableRefObject<Map<string, RemotePlayerRuntime>>;
   localResidentId: string;
   localPlayerStateRef: React.MutableRefObject<PlayerRuntimeState>;
   localVehicleKind: VehicleKind | null;
+  sleighRuntimeRef?: React.MutableRefObject<StolenSleighRuntimeState>;
+  isInSleighMission?: boolean;
 }) {
   const initial = remoteMapRef.current.get(residentId);
   const rootRef = useRef<THREE.Group>(null);
@@ -51,12 +61,16 @@ function RemotePlayerAvatar({
     outfitId: string;
     vehicleKind: VehicleKind | null;
     isPassenger: boolean;
+    sleighSeat: 'driver' | 'passenger' | null;
+    holdingSnowball: boolean;
     chatMessage: string | null;
   }>(() => ({
     username: initial?.username ?? 'resident',
     outfitId: initial?.outfitId ?? DEFAULT_AVATAR_APPEARANCE.outfitId,
     vehicleKind: initial?.vehicleKind ?? null,
     isPassenger: Boolean(initial?.passengerOf),
+    sleighSeat: null,
+    holdingSnowball: false,
     chatMessage: null,
   }));
 
@@ -92,9 +106,45 @@ function RemotePlayerAvatar({
       }
     }
 
+    const sr = isInSleighMission ? sleighRuntimeRef?.current : undefined;
+    const isSleighDriverRemote = Boolean(
+      sr && sr.sleighState === 'driven' && sr.sleighDriverId === residentId
+    );
+    const isSleighPassengerRemote = Boolean(
+      sr && sr.sleighState === 'driven' && sr.sleighPassengerId === residentId
+    );
+    const sleighSeatNow: 'driver' | 'passenger' | null = isSleighDriverRemote
+      ? 'driver'
+      : isSleighPassengerRemote
+        ? 'passenger'
+        : null;
+    const holdingSnowballNow = Boolean(
+      isSleighPassengerRemote && sr && !sr.monsterDefeated
+    );
+
     const isPassengerNow = Boolean(attachedVehicle);
 
-    if (isPassengerNow && attachedVehicle) {
+    if (isSleighPassengerRemote && sr) {
+      // Rigidly lock Co-op rear defender onto the sleigh tail step (0.00ms lag behind sleigh!)
+      const localDrives = sr.sleighDriverId === localResidentId;
+      const sx = localDrives ? localPlayerStateRef.current.x : sr.sleighX;
+      const sy = localDrives ? localPlayerStateRef.current.y : snap.targetY;
+      const sz = localDrives ? localPlayerStateRef.current.z : sr.sleighZ;
+      const srot = localDrives ? localPlayerStateRef.current.rotY : sr.sleighRotY;
+      snap.currentX = sx - Math.sin(srot) * SLEIGH_PASSENGER_BACK_OFFSET;
+      snap.currentY = sy;
+      snap.currentZ = sz - Math.cos(srot) * SLEIGH_PASSENGER_BACK_OFFSET;
+      snap.currentRotY = srot + Math.PI;
+      animRef.current = 'sit';
+    } else if (isSleighDriverRemote && sr) {
+      // Snap remote driver rigidly with the active sleigh coordinates
+      const alpha = 1 - Math.exp(-18 * dt);
+      snap.currentX += (sr.sleighX - snap.currentX) * alpha;
+      snap.currentZ += (sr.sleighZ - snap.currentZ) * alpha;
+      snap.currentY += (snap.targetY - snap.currentY) * alpha;
+      snap.currentRotY = lerpAngle(snap.currentRotY, sr.sleighRotY, dt * 18);
+      animRef.current = 'sit';
+    } else if (isPassengerNow && attachedVehicle) {
       const spec = VEHICLE_CATALOG[attachedVehicle];
       const backDist = Math.abs(spec.passengerOffsetZ);
       snap.currentX = driverX - Math.sin(driverRotY) * backDist;
@@ -125,6 +175,8 @@ function RemotePlayerAvatar({
       snap.vehicleKind !== meta.vehicleKind ||
       snap.username !== meta.username ||
       isPassengerNow !== meta.isPassenger ||
+      sleighSeatNow !== meta.sleighSeat ||
+      holdingSnowballNow !== meta.holdingSnowball ||
       activeChat !== meta.chatMessage
     ) {
       setMeta({
@@ -132,6 +184,8 @@ function RemotePlayerAvatar({
         outfitId: snap.outfitId,
         vehicleKind: snap.vehicleKind,
         isPassenger: isPassengerNow,
+        sleighSeat: sleighSeatNow,
+        holdingSnowball: holdingSnowballNow,
         chatMessage: activeChat,
       });
     }
@@ -143,7 +197,11 @@ function RemotePlayerAvatar({
 
     if (riderGroupRef.current) {
       let offsetY = 0;
-      if (isPassengerNow && attachedVehicle) {
+      if (sleighSeatNow === 'driver') {
+        offsetY = SLEIGH_DRIVER_OFFSET_Y;
+      } else if (sleighSeatNow === 'passenger') {
+        offsetY = SLEIGH_PASSENGER_OFFSET_Y;
+      } else if (isPassengerNow && attachedVehicle) {
         offsetY = VEHICLE_CATALOG[attachedVehicle].passengerOffsetY;
       } else if (snap.vehicleKind) {
         offsetY = VEHICLE_CATALOG[snap.vehicleKind].riderOffsetY;
@@ -169,13 +227,17 @@ function RemotePlayerAvatar({
         initial?.currentZ ?? 0,
       ]}
     >
-      {meta.vehicleKind && !meta.isPassenger && <RemoteBikeMesh kind={meta.vehicleKind} />}
+      {meta.vehicleKind && !meta.isPassenger && !meta.sleighSeat && (
+        <RemoteBikeMesh kind={meta.vehicleKind} />
+      )}
       <group ref={riderGroupRef}>
         <AvatarModel
           appearance={appearance}
           animRef={animRef}
-          ridingVehicleKind={meta.isPassenger ? null : meta.vehicleKind}
+          ridingVehicleKind={meta.isPassenger || meta.sleighSeat ? null : meta.vehicleKind}
+          sleighSeat={meta.sleighSeat}
           isPassenger={meta.isPassenger}
+          holdingSnowball={meta.holdingSnowball}
         />
         <PlayerNameTag
           username={meta.username}
@@ -193,12 +255,14 @@ interface RemotePlayersLayerProps {
   localResidentId: string;
   localPlayerStateRef: React.MutableRefObject<PlayerRuntimeState>;
   localVehicleKind: VehicleKind | null;
+  sleighRuntimeRef?: React.MutableRefObject<StolenSleighRuntimeState>;
+  isInSleighMission?: boolean;
   hidden?: boolean;
 }
 
 /**
  * Renders only currently online remote players with smooth network interpolation
- * and live back-seat pillion riding attachment.
+ * and live back-seat pillion / sleigh Co-op riding attachment.
  */
 export function RemotePlayersLayer({
   remoteIds,
@@ -206,6 +270,8 @@ export function RemotePlayersLayer({
   localResidentId,
   localPlayerStateRef,
   localVehicleKind,
+  sleighRuntimeRef,
+  isInSleighMission = false,
   hidden = false,
 }: RemotePlayersLayerProps) {
   if (hidden) return null;
@@ -219,6 +285,8 @@ export function RemotePlayersLayer({
           localResidentId={localResidentId}
           localPlayerStateRef={localPlayerStateRef}
           localVehicleKind={localVehicleKind}
+          sleighRuntimeRef={sleighRuntimeRef}
+          isInSleighMission={isInSleighMission}
         />
       ))}
     </group>

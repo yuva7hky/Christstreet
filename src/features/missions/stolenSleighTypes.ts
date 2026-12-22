@@ -25,6 +25,11 @@ export const SLEIGH_SOLO_REWARD_COINS = 200;
 export const SLEIGH_MONSTER_MAX_HP = 4;
 export const SLEIGH_DEFENDER_SNOWBALLS = 4;
 export const SLEIGH_REBOARD_SECONDS = 10;
+export const SLEIGH_MONSTER_STUN_SECONDS = 2.2;
+export const SLEIGH_DRIVER_FORWARD_OFFSET = 0.38;
+export const SLEIGH_DRIVER_OFFSET_Y = 0.56;
+export const SLEIGH_PASSENGER_BACK_OFFSET = 1.16;
+export const SLEIGH_PASSENGER_OFFSET_Y = 0.34;
 
 /** Pink mission ring & final sleigh delivery spot at Santa's Reindeer Sleigh yard. */
 export const SLEIGH_START_RING = {
@@ -111,9 +116,18 @@ export interface StolenSleighRuntimeState {
   monsterX: number;
   monsterZ: number;
   monsterRotY: number;
-  monsterAnim: 'idle' | 'walk' | 'run' | 'roar' | 'attack' | 'riding' | 'defeated';
+  monsterAnim:
+    | 'idle'
+    | 'walk'
+    | 'run'
+    | 'roar'
+    | 'attack'
+    | 'riding'
+    | 'stunned'
+    | 'defeated';
   monsterHp: number;
   monsterDefeated: boolean;
+  monsterStunnedTimer: number;
   sleighX: number;
   sleighZ: number;
   sleighRotY: number;

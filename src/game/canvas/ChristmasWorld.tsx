@@ -89,6 +89,7 @@ interface ChristmasWorldProps {
   isSleighCinematic: boolean;
   isDrivingSleigh: boolean;
   isSleighRearDefenderAim: boolean;
+  isSleighPassenger?: boolean;
   sleighDefenderAimRef: React.MutableRefObject<SnowballAimState>;
   sleighDefenderShotsRef: React.MutableRefObject<
     import('../../features/missions/stolenSleighTypes').DefenderSnowballShot[]
@@ -162,6 +163,7 @@ export function ChristmasWorld({
   isSleighCinematic,
   isDrivingSleigh,
   isSleighRearDefenderAim,
+  isSleighPassenger = false,
   sleighDefenderAimRef,
   sleighDefenderShotsRef,
   sleighDefenderSplashesRef,
@@ -279,9 +281,16 @@ export function ChristmasWorld({
           stateRef={playerStateRef}
           riderOffsetYRef={riderOffsetYRef}
           ridingVehicleKind={ridingBike?.kind ?? null}
+          sleighSeat={
+            isDrivingSleigh
+              ? 'driver'
+              : isSleighPassenger
+                ? 'passenger'
+                : null
+          }
           isPassenger={isPassenger}
           carryingGift={isCarryingGift}
-          holdingSnowball={holdingSnowball}
+          holdingSnowball={holdingSnowball || isSleighRearDefenderAim}
           knockdownActive={isKnockedDown}
           chatMessage={localChatMessage}
           isLocal
@@ -294,6 +303,8 @@ export function ChristmasWorld({
           localResidentId={localResident.residentId}
           localPlayerStateRef={playerStateRef}
           localVehicleKind={ridingBike?.kind ?? null}
+          sleighRuntimeRef={sleighRuntimeRef}
+          isInSleighMission={hideStolenSleigh}
           hidden={hideRemotePlayers}
         />
 

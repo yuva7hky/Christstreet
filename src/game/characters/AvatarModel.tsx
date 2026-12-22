@@ -15,6 +15,7 @@ interface AvatarModelProps {
   appearance: AvatarAppearance;
   animRef: React.MutableRefObject<AvatarAnimationState>;
   ridingVehicleKind?: VehicleKind | null;
+  sleighSeat?: 'driver' | 'passenger' | null;
   isPassenger?: boolean;
   carryingGift?: boolean;
   holdingSnowball?: boolean;
@@ -82,6 +83,7 @@ export function AvatarModel({
   appearance,
   animRef,
   ridingVehicleKind = null,
+  sleighSeat = null,
   isPassenger = false,
   carryingGift = false,
   holdingSnowball = false,
@@ -188,7 +190,7 @@ export function AvatarModel({
     const dt = Math.min(delta, 0.05);
     const mixer = mixerRef.current;
     const isDriving = Boolean(ridingVehicleKind) && !isPassenger;
-    const isSeatedRide = isDriving || isPassenger;
+    const isSeatedRide = isDriving || isPassenger || Boolean(sleighSeat);
     const desiredAnim = isSeatedRide ? 'idle' : animRef.current;
 
     const bones = rideBonesRef.current;
@@ -216,8 +218,40 @@ export function AvatarModel({
       mixer.update(dt);
     }
 
-    // Apply exact steering-handlebar pose for bike drivers OR seated passenger pose
-    if (isDriving && ridingVehicleKind) {
+    // Apply dedicated pose for Sleigh Driver, Sleigh Rear Defender, Bike Driver, or Bike Passenger
+    if (sleighSeat === 'driver') {
+      // Front green sleigh bench posture: upright torso, arms forward gripping reindeer reins, knees bent inside footwell
+      if (bones.chest) bones.chest.rotation.x = 0.14;
+      if (bones.upperArmL) bones.upperArmL.rotation.set(1.25, 0, -0.14, 'YXZ');
+      if (bones.lowerArmL) bones.lowerArmL.rotation.set(0.28, 0, 0.06, 'YXZ');
+      if (bones.upperArmR) bones.upperArmR.rotation.set(1.25, 0, 0.14, 'YXZ');
+      if (bones.lowerArmR) bones.lowerArmR.rotation.set(0.28, 0, -0.06, 'YXZ');
+      if (bones.upperLegL && restQuats.upperLegL) {
+        bones.upperLegL.quaternion.copy(restQuats.upperLegL).multiply(LEG_DELTA_L);
+      }
+      if (bones.lowerLegL) bones.lowerLegL.rotation.set(-1.12, 0, 0, 'YXZ');
+      if (bones.upperLegR && restQuats.upperLegR) {
+        bones.upperLegR.quaternion.copy(restQuats.upperLegR).multiply(LEG_DELTA_R);
+      }
+      if (bones.lowerLegR) bones.lowerLegR.rotation.set(-1.12, 0, 0, 'YXZ');
+    } else if (sleighSeat === 'passenger') {
+      // Rear sleigh tail step defender stance: braced posture facing back at Troll, left hand on rail, right arm aiming snowball
+      if (bones.chest) bones.chest.rotation.x = 0.08;
+      if (bones.upperArmL) bones.upperArmL.rotation.set(0.95, 0, -0.22, 'YXZ');
+      if (bones.lowerArmL) bones.lowerArmL.rotation.set(0.35, 0, 0.08, 'YXZ');
+      if (bones.upperArmR) {
+        bones.upperArmR.rotation.set(holdingSnowball ? 1.85 : 0.95, 0, holdingSnowball ? -0.16 : 0.22, 'YXZ');
+      }
+      if (bones.lowerArmR) bones.lowerArmR.rotation.set(0.42, 0, -0.12, 'YXZ');
+      if (bones.upperLegL && restQuats.upperLegL) {
+        bones.upperLegL.quaternion.copy(restQuats.upperLegL);
+      }
+      if (bones.lowerLegL) bones.lowerLegL.rotation.set(-0.22, 0, 0, 'YXZ');
+      if (bones.upperLegR && restQuats.upperLegR) {
+        bones.upperLegR.quaternion.copy(restQuats.upperLegR);
+      }
+      if (bones.lowerLegR) bones.lowerLegR.rotation.set(-0.22, 0, 0, 'YXZ');
+    } else if (isDriving && ridingVehicleKind) {
       if (ridingVehicleKind === 'snowboard') {
         if (bones.chest) bones.chest.rotation.x = 0.14;
         if (bones.upperArmL) bones.upperArmL.rotation.set(0.2, 0, -0.25, 'YXZ');
@@ -280,6 +314,12 @@ export function AvatarModel({
       if (knockdownActive && !isSeatedRide) {
         wrapper.position.set(cx, 0.25, 0);
         wrapper.rotation.set(-Math.PI / 2, 0, 0);
+      } else if (sleighSeat === 'driver') {
+        wrapper.position.set(cx, 0, 0.38);
+        wrapper.rotation.set(0, 0, 0);
+      } else if (sleighSeat === 'passenger') {
+        wrapper.position.set(cx, 0, 0);
+        wrapper.rotation.set(0, 0, 0);
       } else if (isDriving && ridingVehicleKind) {
         wrapper.position.set(cx, 0, VEHICLE_CATALOG[ridingVehicleKind].riderOffsetZ);
         wrapper.rotation.set(0, 0, 0);

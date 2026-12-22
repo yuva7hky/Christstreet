@@ -331,6 +331,13 @@ function MissionTrollMonster({
       actor.position.set(0, 0.42, 0);
       actor.rotation.set(-Math.PI / 2, 0, 0);
       actor.scale.setScalar(1);
+    } else if (r.monsterAnim === 'stunned') {
+      // Fall flat for ~1.7s, then push smoothly upright in the last 0.5s before resuming chase
+      const standProgress =
+        r.monsterStunnedTimer <= 0.5 ? 1 - Math.max(0, r.monsterStunnedTimer) / 0.5 : 0;
+      actor.position.set(0, 0.42 * (1 - standProgress), 0);
+      actor.rotation.set(-Math.PI / 2 * (1 - standProgress), 0, 0);
+      actor.scale.setScalar(1);
     } else if (r.monsterAnim === 'riding') {
       // Seated inside Santa's Sleigh holding reins while 4 reindeer pull
       actor.position.set(0, 0.36, 0);
