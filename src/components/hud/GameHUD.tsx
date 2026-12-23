@@ -14,6 +14,7 @@ import type {
 import { Button } from '../ui/Button';
 import { AnimatedCoinCounter } from '../ui/AnimatedCoinCounter';
 import { GameMenu } from './GameMenu';
+import { HallOfFame } from './HallOfFame';
 import { InteractionModal, InteractionPrompt } from './InteractionPrompt';
 import { PlayerProfileCard } from './PlayerProfileCard';
 
@@ -149,6 +150,18 @@ export function GameHUD({
             />
           )}
         </div>
+
+        {/* Top-Center Slot: Hall of Fame button & compact 3-row leaderboard */}
+        {!isMissionActive && (
+          <div className="flex min-w-0 flex-1 justify-center px-1 max-[619px]:fixed max-[619px]:left-1/2 max-[619px]:top-[86px] max-[619px]:z-30 max-[619px]:-translate-x-1/2">
+            <HallOfFame
+              houses={houses}
+              currentResidentId={localResident.residentId}
+              coinsBalance={coinsBalance}
+              enabled={!isMissionActive}
+            />
+          </div>
+        )}
 
         {!isMissionActive && (
           <div className="pointer-events-auto flex flex-col items-end gap-1.5">

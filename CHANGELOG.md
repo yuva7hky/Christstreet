@@ -2,6 +2,15 @@
 
 All notable changes to CHRIST STREET are documented in this file by development phase.
 
+## [Hall of Fame Leaderboard] - 2026-12-23
+### Added
+- Created `src/features/leaderboard/hallOfFameService.ts` (`buildRankedLeaderboard`, `fetchHallOfFameRankings`, `getCompactHallOfFameSlice`, `compareHallOfFameEntries`) reading server-authoritative ChristCoins balances directly from Supabase `resident_wallets` merged across all 420+ registered residents with deterministic tie-breaking (`balance DESC`, earliest non-zero `updated_at`, `plotIndex`, `username`).
+- Created `src/features/leaderboard/useHallOfFame.ts` with live updates via Supabase Postgres Realtime on `resident_wallets`, automatic re-fetch on local ChristCoins updates, periodic background sync while open, and clean unmount cleanup.
+- Created `src/components/hud/HallOfFame.tsx` and mounted it top-center inside `src/components/hud/GameHUD.tsx`:
+  - Small Christmas-themed translucent golden **HALL OF FAME** pill button.
+  - Translucent 3-row Compact Card showing immediate neighbor above, current player (highlighted in middle — or Rank 1/2/3 at top edge, or Rank 419/420 at bottom edge), and close `✕` button.
+  - Clicking the card opens a virtualized **Full Leaderboard** showing all 420+ residents, auto-scrolled once to center the logged-in resident's rank while allowing smooth up/down scrolling on desktop and mobile.
+
 ## [Game 04 - Vice Village Bullet Bike Race & Bike Centering Fix] - 2026-12-22
 ### Added
 - Created `supabase/migrations/20261222_game04_bike_race.sql` (`bike_race_attempts` table + `start_bike_race_attempt`, `claim_bike_race_reward` `+150 ChristCoins` with session single-winner lock, and `finish_bike_race_attempt` RPCs) and `src/features/games/bikeRaceService.ts`.
